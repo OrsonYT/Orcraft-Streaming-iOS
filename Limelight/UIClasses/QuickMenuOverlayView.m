@@ -1,0 +1,616 @@
+//
+//  QuickMenuOverlayView.m
+//  Moonlight
+//
+//  Copyright © 2026 Moonlight Game Streaming Project. All rights reserved.
+//
+
+#import "QuickMenuOverlayView.h"
+#include <Limelight.h>
+
+@implementation QuickMenuOverlayView {
+    TemporarySettings *_settings;
+    UIButton *_topPillButton;
+    UIView *_backdropView;
+    UISegmentedControl *_touchModeSegment;
+    UIView *_bottomBar;
+    UIView *_shortcutsPanel;
+    UIView *_settingsPanel;
+    UIView *_statsCard;
+    UILabel *_statsStatusLabel;
+    UIView *_statsStatusDot;
+    UILabel *_statsBodyLabel;
+    NSTimer *_statsTimer;
+    UILabel *_bitrateValueLabel;
+    UISlider *_bitrateSlider;
+    UIView *_restartOverlay;
+    UIImageView *_restartSpinnerIcon;
+}
+
+- (instancetype)initWithSettings:(TemporarySettings *)settings delegate:(id<QuickMenuOverlayDelegate>)delegate {
+    self = [super initWithFrame:CGRectZero];
+    if (self) {
+        _settings = settings;
+        _delegate = delegate;
+        self.backgroundColor = [UIColor clearColor];
+        self.translatesAutoresizingMaskIntoConstraints = NO;
+        [self buildUI];
+    }
+    return self;
+}
+
+// Pass touches through to StreamView when only the top pill is visible
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (hit == self) {
+        return nil;
+    }
+    return hit;
+}
+
+- (void)buildUI {
+    // 1. Always-visible top-center circular button with Moonlight logo
+    _topPillButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    _topPillButton.translatesAutoresizingMaskIntoConstraints = NO;
+    UIImage *moonlightImg = [UIImage imageNamed:@"MoonlightLogo"];
+    [_topPillButton setImage:moonlightImg forState:UIControlStateNormal];
+    _topPillButton.imageView.contentMode = UIViewContentModeScaleAspectFill;
+    _topPillButton.clipsToBounds = YES;
+    _topPillButton.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.85];
+    _topPillButton.layer.cornerRadius = 19;
+    _topPillButton.layer.borderWidth = 1.5;
+    _topPillButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.4].CGColor;
+    [_topPillButton addTarget:self action:@selector(showMenu) forControlEvents:UIControlEventTouchUpInside];
+    [self addSubview:_topPillButton];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_topPillButton.topAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.topAnchor constant:6],
+        [_topPillButton.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [_topPillButton.widthAnchor constraintEqualToConstant:38],
+        [_topPillButton.heightAnchor constraintEqualToConstant:38],
+    ]];
+
+    // 2. Full-screen backdrop (hidden initially)
+    _backdropView = [[UIView alloc] init];
+    _backdropView.translatesAutoresizingMaskIntoConstraints = NO;
+    _backdropView.backgroundColor = [UIColor colorWithRed:0.03 green:0.04 blue:0.08 alpha:0.65];
+    _backdropView.hidden = YES;
+    UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBackdropTap:)];
+    dismissTap.cancelsTouchesInView = NO;
+    [_backdropView addGestureRecognizer:dismissTap];
+    [self addSubview:_backdropView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_backdropView.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [_backdropView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [_backdropView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_backdropView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+
+    // Top-center close button inside overlay
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    closeBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    UIImageSymbolConfiguration *closeCfg = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightBold];
+    [closeBtn setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:closeCfg] forState:UIControlStateNormal];
+    closeBtn.tintColor = [UIColor whiteColor];
+    closeBtn.backgroundColor = [UIColor colorWithRed:0.10 green:0.13 blue:0.21 alpha:0.95];
+    closeBtn.layer.cornerRadius = 16;
+    closeBtn.layer.borderWidth = 1;
+    closeBtn.layer.borderColor = [UIColor colorWithRed:0.39 green:0.40 blue:0.95 alpha:0.8].CGColor;
+    [closeBtn addTarget:self action:@selector(hideMenu) forControlEvents:UIControlEventTouchUpInside];
+    [_backdropView addSubview:closeBtn];
+
+    // Top-right touch mode pill: Trackpad | Mouse | Touch
+    _touchModeSegment = [[UISegmentedControl alloc] initWithItems:@[@"Trackpad", @"Souris", @"Tactile"]];
+    _touchModeSegment.translatesAutoresizingMaskIntoConstraints = NO;
+    _touchModeSegment.selectedSegmentIndex = _settings.touchMode;
+    _touchModeSegment.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.95];
+    _touchModeSegment.selectedSegmentTintColor = [UIColor colorWithRed:0.39 green:0.40 blue:0.95 alpha:1.0];
+    [_touchModeSegment setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.85 alpha:1.0], NSFontAttributeName: [UIFont boldSystemFontOfSize:12]} forState:UIControlStateNormal];
+    [_touchModeSegment setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor], NSFontAttributeName: [UIFont boldSystemFontOfSize:12]} forState:UIControlStateSelected];
+    [_touchModeSegment addTarget:self action:@selector(touchModeChanged:) forControlEvents:UIControlEventValueChanged];
+    [_backdropView addSubview:_touchModeSegment];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [closeBtn.topAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.topAnchor constant:8],
+        [closeBtn.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        [closeBtn.widthAnchor constraintEqualToConstant:44],
+        [closeBtn.heightAnchor constraintEqualToConstant:28],
+
+        [_touchModeSegment.topAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.topAnchor constant:8],
+        [_touchModeSegment.trailingAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.trailingAnchor constant:-14],
+        [_touchModeSegment.heightAnchor constraintEqualToConstant:30],
+    ]];
+
+    // Top-left live Usage Stats card
+    _statsCard = [self buildStatsCard];
+    [_backdropView addSubview:_statsCard];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_statsCard.topAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.topAnchor constant:8],
+        [_statsCard.leadingAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.leadingAnchor constant:14],
+        [_statsCard.widthAnchor constraintEqualToConstant:195],
+    ]];
+
+    // Sub-panels
+    _shortcutsPanel = [self buildShortcutsPanel];
+    [_backdropView addSubview:_shortcutsPanel];
+
+    _settingsPanel = [self buildSettingsPanel];
+    [_backdropView addSubview:_settingsPanel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_shortcutsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        [_shortcutsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
+        [_settingsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        [_settingsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
+        [_settingsPanel.widthAnchor constraintEqualToConstant:300],
+    ]];
+
+    // Bottom action bar
+    _bottomBar = [[UIView alloc] init];
+    _bottomBar.translatesAutoresizingMaskIntoConstraints = NO;
+    _bottomBar.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.95];
+    _bottomBar.layer.cornerRadius = 16;
+    _bottomBar.layer.borderWidth = 1;
+    _bottomBar.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.2].CGColor;
+    [_backdropView addSubview:_bottomBar];
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisHorizontal;
+    stack.distribution = UIStackViewDistributionFillEqually;
+    stack.spacing = 6;
+    [_bottomBar addSubview:stack];
+
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"house.fill" title:@"Home" action:@selector(onQuit)]];
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"gearshape.fill" title:@"Settings" action:@selector(onToggleSettings)]];
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"arrow.clockwise" title:@"Restart" action:@selector(onRestart)]];
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"keyboard" title:@"Keyboard" action:@selector(onKeyboard)]];
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"command" title:@"Shortcuts" action:@selector(onToggleShortcuts)]];
+    [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"gamecontroller.fill" title:@"Controller" action:@selector(onVirtualController)]];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_bottomBar.bottomAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.bottomAnchor constant:-16],
+        [_bottomBar.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        [_bottomBar.heightAnchor constraintEqualToConstant:66],
+        [_bottomBar.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
+
+        [stack.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:6],
+        [stack.bottomAnchor constraintEqualToAnchor:_bottomBar.bottomAnchor constant:-6],
+        [stack.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:10],
+        [stack.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-10],
+    ]];
+}
+
+- (UIView *)makeBarButtonWithSymbol:(NSString *)symbolName title:(NSString *)title action:(SEL)action {
+    UIButton *btn = [UIButton buttonWithType:UIButtonTypeSystem];
+    btn.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButtonConfiguration *cfg = [UIButtonConfiguration plainButtonConfiguration];
+    cfg.image = [UIImage systemImageNamed:symbolName withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium]];
+    cfg.imagePlacement = NSDirectionalRectEdgeTop;
+    cfg.imagePadding = 4;
+    cfg.baseForegroundColor = [UIColor whiteColor];
+    NSMutableAttributedString *attrTitle = [[NSMutableAttributedString alloc] initWithString:title attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:10 weight:UIFontWeightMedium],
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.90 alpha:1.0]
+    }];
+    cfg.attributedTitle = attrTitle;
+    btn.configuration = cfg;
+    [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [btn.widthAnchor constraintGreaterThanOrEqualToConstant:64].active = YES;
+    return btn;
+}
+
+- (UIView *)buildShortcutsPanel {
+    UIView *panel = [[UIView alloc] init];
+    panel.translatesAutoresizingMaskIntoConstraints = NO;
+    panel.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.96];
+    panel.layer.cornerRadius = 14;
+    panel.layer.borderWidth = 1;
+    panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
+    panel.hidden = YES;
+
+    UIStackView *outer = [[UIStackView alloc] init];
+    outer.translatesAutoresizingMaskIntoConstraints = NO;
+    outer.axis = UILayoutConstraintAxisVertical;
+    outer.spacing = 8;
+    [panel addSubview:outer];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"Shortcuts Windows";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont boldSystemFontOfSize:14];
+    [outer addArrangedSubview:title];
+
+    NSArray *rows = @[
+        @[
+            @{@"name": @"Win", @"vk": @(0x5B), @"mod": @(0)},
+            @{@"name": @"Alt+Tab", @"vk": @(0x09), @"mod": @(MODIFIER_ALT)},
+            @{@"name": @"Ctrl+Alt+Del", @"vk": @(0x2E), @"mod": @(MODIFIER_CTRL | MODIFIER_ALT)},
+            @{@"name": @"Alt+F4", @"vk": @(0x73), @"mod": @(MODIFIER_ALT)},
+        ],
+        @[
+            @{@"name": @"Win+D", @"vk": @(0x44), @"mod": @(MODIFIER_META)},
+            @{@"name": @"Ctrl+Shift+Esc", @"vk": @(0x1B), @"mod": @(MODIFIER_CTRL | MODIFIER_SHIFT)},
+            @{@"name": @"Win+Tab", @"vk": @(0x09), @"mod": @(MODIFIER_META)},
+            @{@"name": @"Esc", @"vk": @(0x1B), @"mod": @(0)},
+        ],
+    ];
+
+    for (NSArray *rowItems in rows) {
+        UIStackView *row = [[UIStackView alloc] init];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.spacing = 6;
+        row.distribution = UIStackViewDistributionFillEqually;
+        for (NSDictionary *item in rowItems) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+            [b setTitle:item[@"name"] forState:UIControlStateNormal];
+            [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+            b.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+            b.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.25 alpha:1.0];
+            b.layer.cornerRadius = 8;
+            b.contentEdgeInsets = UIEdgeInsetsMake(8, 10, 8, 10);
+            b.tag = ([item[@"vk"] integerValue] << 8) | [item[@"mod"] integerValue];
+            [b addTarget:self action:@selector(onShortcutTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [row addArrangedSubview:b];
+        }
+        [outer addArrangedSubview:row];
+    }
+
+    [NSLayoutConstraint activateConstraints:@[
+        [outer.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
+        [outer.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-14],
+        [outer.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:14],
+        [outer.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-14],
+    ]];
+    return panel;
+}
+
+- (UIView *)buildSettingsPanel {
+    UIView *panel = [[UIView alloc] init];
+    panel.translatesAutoresizingMaskIntoConstraints = NO;
+    panel.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.96];
+    panel.layer.cornerRadius = 14;
+    panel.layer.borderWidth = 1;
+    panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
+    panel.hidden = YES;
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 8;
+    [panel addSubview:stack];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"Network & Bitrate";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont boldSystemFontOfSize:14];
+    [stack addArrangedSubview:title];
+
+    _bitrateValueLabel = [[UILabel alloc] init];
+    _bitrateValueLabel.textColor = [UIColor colorWithRed:0.51 green:0.55 blue:0.97 alpha:1.0];
+    _bitrateValueLabel.font = [UIFont boldSystemFontOfSize:13];
+    _bitrateValueLabel.text = [NSString stringWithFormat:@"%.1f Mbps", [_settings.bitrate floatValue] / 1000.0f];
+    [stack addArrangedSubview:_bitrateValueLabel];
+
+    _bitrateSlider = [[UISlider alloc] init];
+    _bitrateSlider.minimumValue = 1000;
+    _bitrateSlider.maximumValue = 150000;
+    _bitrateSlider.value = MAX(1000, MIN(150000, [_settings.bitrate floatValue]));
+    [_bitrateSlider addTarget:self action:@selector(onBitrateSliderChanged:) forControlEvents:UIControlEventValueChanged];
+    [stack addArrangedSubview:_bitrateSlider];
+
+    UILabel *hint = [[UILabel alloc] init];
+    hint.text = @"Redémarrez le streaming pour appliquer le nouveau bitrate.";
+    hint.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+    hint.font = [UIFont systemFontOfSize:11];
+    hint.numberOfLines = 0;
+    [stack addArrangedSubview:hint];
+
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
+    UIStackView *kbRow = [[UIStackView alloc] init];
+    kbRow.axis = UILayoutConstraintAxisHorizontal;
+    kbRow.alignment = UIStackViewAlignmentCenter;
+    kbRow.spacing = 8;
+
+    UILabel *kbLabel = [[UILabel alloc] init];
+    kbLabel.text = @"Clavier visuel Windows (tactile)";
+    kbLabel.textColor = [UIColor whiteColor];
+    kbLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    kbLabel.numberOfLines = 2;
+
+    UISwitch *kbSwitch = [[UISwitch alloc] init];
+    kbSwitch.on = [[NSUserDefaults standardUserDefaults] boolForKey:@"windowsTouchKeyboard"];
+    [kbSwitch addTarget:self action:@selector(onWindowsTouchKeyboardToggled:) forControlEvents:UIControlEventValueChanged];
+
+    [kbRow addArrangedSubview:kbLabel];
+    [kbRow addArrangedSubview:kbSwitch];
+    [stack addArrangedSubview:kbRow];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
+        [stack.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-14],
+        [stack.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-16],
+    ]];
+    return panel;
+}
+
+- (UIView *)buildStatsCard {
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [UIColor colorWithRed:0.07 green:0.09 blue:0.15 alpha:0.92];
+    card.layer.cornerRadius = 12;
+    card.layer.borderWidth = 1;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 6;
+    [card addSubview:stack];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"Usage stats";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont boldSystemFontOfSize:13];
+    [stack addArrangedSubview:title];
+
+    UIStackView *statusRow = [[UIStackView alloc] init];
+    statusRow.axis = UILayoutConstraintAxisHorizontal;
+    statusRow.alignment = UIStackViewAlignmentCenter;
+    statusRow.spacing = 6;
+
+    _statsStatusDot = [[UIView alloc] init];
+    _statsStatusDot.translatesAutoresizingMaskIntoConstraints = NO;
+    _statsStatusDot.backgroundColor = [UIColor colorWithRed:0.29 green:0.87 blue:0.50 alpha:1.0];
+    _statsStatusDot.layer.cornerRadius = 4;
+    [NSLayoutConstraint activateConstraints:@[
+        [_statsStatusDot.widthAnchor constraintEqualToConstant:8],
+        [_statsStatusDot.heightAnchor constraintEqualToConstant:8],
+    ]];
+
+    _statsStatusLabel = [[UILabel alloc] init];
+    _statsStatusLabel.text = @"Great";
+    _statsStatusLabel.textColor = [UIColor colorWithRed:0.29 green:0.87 blue:0.50 alpha:1.0];
+    _statsStatusLabel.font = [UIFont boldSystemFontOfSize:12];
+
+    [statusRow addArrangedSubview:_statsStatusDot];
+    [statusRow addArrangedSubview:_statsStatusLabel];
+    [statusRow addArrangedSubview:[[UIView alloc] init]];
+    [stack addArrangedSubview:statusRow];
+
+    _statsBodyLabel = [[UILabel alloc] init];
+    _statsBodyLabel.numberOfLines = 0;
+    _statsBodyLabel.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
+    _statsBodyLabel.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium];
+    [stack addArrangedSubview:_statsBodyLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:10],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:12],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
+    ]];
+    return card;
+}
+
+- (void)refreshStats {
+    uint32_t rtt = 0, variance = 0;
+    BOOL hasRtt = LiGetEstimatedRttInfo(&rtt, &variance);
+
+    UIColor *statusColor = [UIColor colorWithRed:0.29 green:0.87 blue:0.50 alpha:1.0];
+    NSString *statusText = @"Great";
+    if (hasRtt && rtt >= 80) {
+        statusColor = [UIColor colorWithRed:0.97 green:0.44 blue:0.44 alpha:1.0];
+        statusText = @"Poor";
+    } else if (hasRtt && rtt >= 40) {
+        statusColor = [UIColor colorWithRed:0.98 green:0.80 blue:0.08 alpha:1.0];
+        statusText = @"Good";
+    }
+    _statsStatusDot.backgroundColor = statusColor;
+    _statsStatusLabel.textColor = statusColor;
+    _statsStatusLabel.text = statusText;
+
+    NSString *rttStr = hasRtt ? [NSString stringWithFormat:@"%u ms (±%u)", rtt, variance] : @"-- ms";
+    float mbps = [_settings.bitrate floatValue] / 1000.0f;
+    _statsBodyLabel.text = [NSString stringWithFormat:@"Res: %dx%d @ %d FPS\nBitrate: %.1f Mbps\nLatency: %@",
+                            [_settings.width intValue], [_settings.height intValue],
+                            [_settings.framerate intValue], mbps, rttStr];
+}
+
+- (void)handleBackdropTap:(UITapGestureRecognizer *)gr {
+    CGPoint pt = [gr locationInView:_backdropView];
+    if (CGRectContainsPoint(_bottomBar.frame, pt) ||
+        CGRectContainsPoint(_touchModeSegment.frame, pt) ||
+        CGRectContainsPoint(_statsCard.frame, pt) ||
+        (!_shortcutsPanel.hidden && CGRectContainsPoint(_shortcutsPanel.frame, pt)) ||
+        (!_settingsPanel.hidden && CGRectContainsPoint(_settingsPanel.frame, pt))) {
+        return;
+    }
+    [self hideMenu];
+}
+
+- (void)showMenu {
+    _shortcutsPanel.hidden = YES;
+    _settingsPanel.hidden = YES;
+    _backdropView.hidden = NO;
+    _topPillButton.hidden = YES;
+    [self refreshStats];
+    [_statsTimer invalidate];
+    _statsTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(refreshStats) userInfo:nil repeats:YES];
+}
+
+- (void)hideMenu {
+    [_statsTimer invalidate];
+    _statsTimer = nil;
+    _backdropView.hidden = YES;
+    _shortcutsPanel.hidden = YES;
+    _settingsPanel.hidden = YES;
+    _topPillButton.hidden = NO;
+}
+
+- (void)showRestartingOverlayWithSnapshot:(UIView *)snapshot {
+    [self showTransitionOverlayWithSnapshot:snapshot text:@"Redémarrage du streaming..."];
+}
+
+- (void)showConnectingOverlayWithText:(NSString *)text {
+    [self showTransitionOverlayWithSnapshot:nil text:text];
+}
+
+- (void)showTransitionOverlayWithSnapshot:(UIView *)snapshot text:(NSString *)text {
+    [self hideRestartingOverlay];
+
+    _restartOverlay = [[UIView alloc] init];
+    _restartOverlay.translatesAutoresizingMaskIntoConstraints = NO;
+    _restartOverlay.backgroundColor = [UIColor colorWithRed:0.04 green:0.05 blue:0.10 alpha:1.0];
+    [self addSubview:_restartOverlay];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_restartOverlay.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [_restartOverlay.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [_restartOverlay.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_restartOverlay.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+
+    if (snapshot != nil) {
+        snapshot.translatesAutoresizingMaskIntoConstraints = NO;
+        [_restartOverlay addSubview:snapshot];
+        [NSLayoutConstraint activateConstraints:@[
+            [snapshot.topAnchor constraintEqualToAnchor:_restartOverlay.topAnchor],
+            [snapshot.bottomAnchor constraintEqualToAnchor:_restartOverlay.bottomAnchor],
+            [snapshot.leadingAnchor constraintEqualToAnchor:_restartOverlay.leadingAnchor],
+            [snapshot.trailingAnchor constraintEqualToAnchor:_restartOverlay.trailingAnchor],
+        ]];
+    }
+
+    UIVisualEffectView *blurView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
+    blurView.translatesAutoresizingMaskIntoConstraints = NO;
+    [_restartOverlay addSubview:blurView];
+    [NSLayoutConstraint activateConstraints:@[
+        [blurView.topAnchor constraintEqualToAnchor:_restartOverlay.topAnchor],
+        [blurView.bottomAnchor constraintEqualToAnchor:_restartOverlay.bottomAnchor],
+        [blurView.leadingAnchor constraintEqualToAnchor:_restartOverlay.leadingAnchor],
+        [blurView.trailingAnchor constraintEqualToAnchor:_restartOverlay.trailingAnchor],
+    ]];
+
+    UIStackView *centerStack = [[UIStackView alloc] init];
+    centerStack.translatesAutoresizingMaskIntoConstraints = NO;
+    centerStack.axis = UILayoutConstraintAxisVertical;
+    centerStack.alignment = UIStackViewAlignmentCenter;
+    centerStack.spacing = 18;
+    [_restartOverlay addSubview:centerStack];
+
+    UIView *badge = [[UIView alloc] init];
+    badge.translatesAutoresizingMaskIntoConstraints = NO;
+    badge.backgroundColor = [UIColor colorWithRed:0.08 green:0.11 blue:0.18 alpha:0.85];
+    badge.layer.cornerRadius = 36;
+    badge.layer.borderWidth = 1;
+    badge.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
+    [NSLayoutConstraint activateConstraints:@[
+        [badge.widthAnchor constraintEqualToConstant:72],
+        [badge.heightAnchor constraintEqualToConstant:72],
+    ]];
+
+    UIImageSymbolConfiguration *spinCfg = [UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightSemibold];
+    _restartSpinnerIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise" withConfiguration:spinCfg]];
+    _restartSpinnerIcon.tintColor = [UIColor whiteColor];
+    _restartSpinnerIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    [badge addSubview:_restartSpinnerIcon];
+    [NSLayoutConstraint activateConstraints:@[
+        [_restartSpinnerIcon.centerXAnchor constraintEqualToAnchor:badge.centerXAnchor],
+        [_restartSpinnerIcon.centerYAnchor constraintEqualToAnchor:badge.centerYAnchor],
+    ]];
+
+    CABasicAnimation *rotation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    rotation.toValue = @(M_PI * 2.0);
+    rotation.duration = 1.1;
+    rotation.repeatCount = HUGE_VALF;
+    [_restartSpinnerIcon.layer addAnimation:rotation forKey:@"restartSpin"];
+
+    UILabel *label = [[UILabel alloc] init];
+    label.text = text;
+    label.textColor = [UIColor whiteColor];
+    label.font = [UIFont boldSystemFontOfSize:18];
+
+    [centerStack addArrangedSubview:badge];
+    [centerStack addArrangedSubview:label];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [centerStack.centerXAnchor constraintEqualToAnchor:_restartOverlay.centerXAnchor],
+        [centerStack.centerYAnchor constraintEqualToAnchor:_restartOverlay.centerYAnchor],
+    ]];
+
+    _backdropView.hidden = YES;
+    _topPillButton.hidden = YES;
+}
+
+- (void)hideRestartingOverlay {
+    if (_restartOverlay != nil) {
+        [_restartSpinnerIcon.layer removeAllAnimations];
+        [_restartOverlay removeFromSuperview];
+        _restartOverlay = nil;
+        _restartSpinnerIcon = nil;
+        _topPillButton.hidden = NO;
+    }
+}
+
+- (void)touchModeChanged:(UISegmentedControl *)sender {
+    TouchMode mode = (TouchMode)sender.selectedSegmentIndex;
+    _settings.touchMode = mode;
+    [self.delegate quickMenuDidSelectTouchMode:mode];
+}
+
+- (void)onQuit {
+    [self hideMenu];
+    [self.delegate quickMenuDidRequestQuit];
+}
+
+- (void)onRestart {
+    [self hideMenu];
+    [self.delegate quickMenuDidRequestRestart];
+}
+
+- (void)onKeyboard {
+    [self hideMenu];
+    [self.delegate quickMenuDidRequestKeyboard];
+}
+
+- (void)onVirtualController {
+    [self.delegate quickMenuDidToggleVirtualController];
+}
+
+- (void)onToggleShortcuts {
+    BOOL show = _shortcutsPanel.hidden;
+    _settingsPanel.hidden = YES;
+    _shortcutsPanel.hidden = !show;
+}
+
+- (void)onToggleSettings {
+    BOOL show = _settingsPanel.hidden;
+    _shortcutsPanel.hidden = YES;
+    _settingsPanel.hidden = !show;
+}
+
+- (void)onShortcutTapped:(UIButton *)sender {
+    short vk = (short)((sender.tag >> 8) & 0xFF);
+    char mod = (char)(sender.tag & 0xFF);
+    LiSendKeyboardEvent(vk, KEY_ACTION_DOWN, mod);
+    LiSendKeyboardEvent(vk, KEY_ACTION_UP, mod);
+    [self hideMenu];
+}
+
+- (void)onBitrateSliderChanged:(UISlider *)slider {
+    NSInteger kbps = ((NSInteger)(slider.value / 1000.0f)) * 1000;
+    _bitrateValueLabel.text = [NSString stringWithFormat:@"%.1f Mbps", kbps / 1000.0f];
+    _settings.bitrate = @(kbps);
+    [self.delegate quickMenuDidChangeBitrate:kbps];
+}
+
+- (void)onWindowsTouchKeyboardToggled:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:@"windowsTouchKeyboard"];
+    [self.delegate quickMenuDidToggleWindowsTouchKeyboard:sender.isOn];
+}
+
+@end

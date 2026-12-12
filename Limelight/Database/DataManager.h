@@ -27,7 +27,7 @@
                   preferredCodec:(uint32_t)preferredCodec
                   useFramePacing:(BOOL)useFramePacing
                        enableHdr:(BOOL)enableHdr
-               absoluteTouchMode:(BOOL)absoluteTouchMode
+                       touchMode:(TouchMode)touchMode
                     statsOverlay:(BOOL)statsOverlay
                 videoScalingMode:(uint32_t)videoScalingMode;
 

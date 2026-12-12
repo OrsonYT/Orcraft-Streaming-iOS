@@ -68,6 +68,7 @@
     }
     self.onscreenControls = [NSNumber numberWithInteger:OnScreenControlsLevelOff];
     self.resolutionMode = RESOLUTION_MODE_FIXED;
+    self.touchMode = TOUCH_MODE_TRACKPAD;
 #else
     self.bitrate = settings.bitrate;
     self.framerate = settings.framerate;
@@ -91,7 +92,10 @@
     self.multiController = settings.multiController;
     self.swapABXYButtons = settings.swapABXYButtons;
     self.onscreenControls = settings.onscreenControls;
-    self.absoluteTouchMode = settings.absoluteTouchMode;
+    self.touchMode = (TouchMode)settings.touchMode;
+    if (self.touchMode == TOUCH_MODE_TRACKPAD && settings.absoluteTouchMode) {
+        self.touchMode = TOUCH_MODE_DIRECT_MOUSE;
+    }
     self.statsOverlay = settings.statsOverlay;
     self.videoScalingMode = (typeof(self.videoScalingMode))settings.videoScalingMode;
 #endif

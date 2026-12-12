@@ -12,6 +12,12 @@
 #import "StreamManager.h"
 #import "ControllerSupport.h"
 #import "DataManager.h"
+#import "HttpManager.h"
+#import "HttpRequest.h"
+#import "HttpResponse.h"
+#if !TARGET_OS_TV
+#import "../UIClasses/QuickMenuOverlayView.h"
+#endif
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -57,6 +63,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     
 #if !TARGET_OS_TV
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
+    QuickMenuOverlayView *_quickMenuOverlay;
 #endif
 }
 
@@ -199,8 +206,8 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
                                                object: nil];
 #endif
     
-    // Only enable scroll and zoom in absolute touch mode
-    if (_settings.absoluteTouchMode) {
+    // Only enable scroll and zoom in direct mouse mode (native touch needs multi-touch gestures directly)
+    if (_settings.touchMode == TOUCH_MODE_DIRECT_MOUSE) {
         _scrollView = [[UIScrollView alloc] initWithFrame:self.view.frame];
 #if !TARGET_OS_TV
         [_scrollView.panGestureRecognizer setMinimumNumberOfTouches:2];
@@ -222,6 +229,18 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [self.view addSubview:_stageLabel];
     [self.view addSubview:_spinner];
     [self.view addSubview:_tipLabel];
+
+#if !TARGET_OS_TV
+    _quickMenuOverlay = [[QuickMenuOverlayView alloc] initWithSettings:_settings delegate:(id<QuickMenuOverlayDelegate>)self];
+    [self.view addSubview:_quickMenuOverlay];
+    [NSLayoutConstraint activateConstraints:@[
+        [_quickMenuOverlay.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_quickMenuOverlay.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [_quickMenuOverlay.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_quickMenuOverlay.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+    ]];
+    [_quickMenuOverlay showConnectingOverlayWithText:@"Démarrage du streaming..."];
+#endif
 }
 
 - (void)viewDidLayoutSubviews {
@@ -261,6 +280,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         [_controllerSupport cleanup];
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         [_streamMan stopStream];
+#if !TARGET_OS_TV
+        [self syncWindowsTouchKeyboard:NO];
+#endif
         if (_inactivityTimer != nil) {
             [_inactivityTimer invalidate];
             _inactivityTimer = nil;
@@ -424,6 +446,12 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         // the first frame of video.
         self->_stageLabel.hidden = YES;
         self->_tipLabel.hidden = YES;
+#if !TARGET_OS_TV
+        [self->_quickMenuOverlay hideRestartingOverlay];
+        [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
+        BOOL winKbEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"windowsTouchKeyboard"];
+        [self syncWindowsTouchKeyboard:(winKbEnabled && self->_settings.touchMode == TOUCH_MODE_NATIVE_TOUCH)];
+#endif
         
         [self->_streamView showOnScreenControls];
         
@@ -763,6 +791,115 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
     // the cursor if there is a GCMouse present.
     return [GCMouse mice].count > 0;
+}
+
+#pragma mark - QuickMenuOverlayDelegate
+
+- (void)syncWindowsTouchKeyboard:(BOOL)enabled {
+    StreamConfiguration *cfg = self.streamConfig;
+    if (cfg == nil || cfg.host == nil) {
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        HttpManager *hMan = [[HttpManager alloc] initWithAddress:cfg.host
+                                                       httpsPort:cfg.httpsPort
+                                                      serverCert:cfg.serverCert];
+        NSURLRequest *req = [hMan newTouchKeyboardRequest:enabled];
+        if (req != nil) {
+            HttpResponse *resp = [[HttpResponse alloc] init];
+            [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+        }
+    });
+}
+
+- (void)quickMenuDidSelectTouchMode:(TouchMode)mode {
+    _settings.touchMode = mode;
+    [_streamView setTouchMode:mode];
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
+    BOOL winKbEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"windowsTouchKeyboard"];
+    [self syncWindowsTouchKeyboard:(winKbEnabled && mode == TOUCH_MODE_NATIVE_TOUCH)];
+    DataManager *dataMan = [[DataManager alloc] init];
+    [dataMan saveSettingsWithBitrate:[_settings.bitrate integerValue]
+                           framerate:[_settings.framerate integerValue]
+                              height:[_settings.height integerValue]
+                               width:[_settings.width integerValue]
+                      resolutionMode:_settings.resolutionMode
+                         audioConfig:[_settings.audioConfig integerValue]
+                    onscreenControls:[_settings.onscreenControls integerValue]
+                       optimizeGames:_settings.optimizeGames
+                     multiController:_settings.multiController
+                     swapABXYButtons:_settings.swapABXYButtons
+                           audioOnPC:_settings.playAudioOnPC
+                      preferredCodec:_settings.preferredCodec
+                      useFramePacing:_settings.useFramePacing
+                           enableHdr:_settings.enableHdr
+                           touchMode:mode
+                        statsOverlay:_settings.statsOverlay
+                    videoScalingMode:_settings.videoScalingMode];
+}
+
+- (void)quickMenuDidRequestQuit {
+    [self returnToMainFrame];
+}
+
+- (void)quickMenuDidRequestRestart {
+    // Wait briefly for the Quick Menu to disappear before snapshotting the stream,
+    // then stop the old stream and wait for Connection::terminate's async cleanup
+    // to finish before starting a fresh StreamManager.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIView *snapshot = [self->_streamView snapshotViewAfterScreenUpdates:NO];
+        [self->_quickMenuOverlay showRestartingOverlayWithSnapshot:snapshot];
+
+        StreamManager *oldStreamMan = self->_streamMan;
+        self->_streamMan = nil;
+        [oldStreamMan stopStream];
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
+                                                          renderView:self->_streamView
+                                                 connectionCallbacks:self];
+            NSOperationQueue *opQueue = [[NSOperationQueue alloc] init];
+            [opQueue addOperation:self->_streamMan];
+        });
+    });
+}
+
+- (void)quickMenuDidRequestKeyboard {
+    [_streamView toggleKeyboard];
+}
+
+- (void)quickMenuDidToggleVirtualController {
+    [_streamView toggleOnScreenControls];
+}
+
+- (BOOL)quickMenuIsVirtualControllerVisible {
+    return [_streamView getCurrentOscState] != OnScreenControlsLevelOff;
+}
+
+- (void)quickMenuDidChangeBitrate:(NSInteger)bitrateKbps {
+    _settings.bitrate = @(bitrateKbps);
+    self.streamConfig.bitRate = (int)bitrateKbps;
+    DataManager *dataMan = [[DataManager alloc] init];
+    [dataMan saveSettingsWithBitrate:bitrateKbps
+                           framerate:[_settings.framerate integerValue]
+                              height:[_settings.height integerValue]
+                               width:[_settings.width integerValue]
+                      resolutionMode:_settings.resolutionMode
+                         audioConfig:[_settings.audioConfig integerValue]
+                    onscreenControls:[_settings.onscreenControls integerValue]
+                       optimizeGames:_settings.optimizeGames
+                     multiController:_settings.multiController
+                     swapABXYButtons:_settings.swapABXYButtons
+                           audioOnPC:_settings.playAudioOnPC
+                      preferredCodec:_settings.preferredCodec
+                      useFramePacing:_settings.useFramePacing
+                           enableHdr:_settings.enableHdr
+                           touchMode:_settings.touchMode
+                        statsOverlay:_settings.statsOverlay
+                    videoScalingMode:_settings.videoScalingMode];
+}
+- (void)quickMenuDidToggleWindowsTouchKeyboard:(BOOL)enabled {
+    [self syncWindowsTouchKeyboard:(enabled && _settings.touchMode == TOUCH_MODE_NATIVE_TOUCH)];
 }
 #endif
 

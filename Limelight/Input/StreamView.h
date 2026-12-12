@@ -9,6 +9,7 @@
 #import "ControllerSupport.h"
 #import "OnScreenControls.h"
 #import "StreamConfiguration.h"
+#import "TemporarySettings.h"
 
 @protocol UserInteractionDelegate <NSObject>
 
@@ -31,7 +32,11 @@
 - (CGSize) getVideoAreaSize;
 
 #if !TARGET_OS_TV
+- (CGPoint) adjustCoordinatesForVideoArea:(CGPoint)point;
 - (void) updateCursorLocation:(CGPoint)location isMouse:(BOOL)isMouse;
+- (void) setTouchMode:(TouchMode)mode;
+- (void) toggleKeyboard;
+- (void) toggleOnScreenControls;
 #endif
 
 @end

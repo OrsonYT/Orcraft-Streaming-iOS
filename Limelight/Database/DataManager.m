@@ -66,7 +66,7 @@
                   preferredCodec:(uint32_t)preferredCodec
                   useFramePacing:(BOOL)useFramePacing
                        enableHdr:(BOOL)enableHdr
-               absoluteTouchMode:(BOOL)absoluteTouchMode
+                       touchMode:(TouchMode)touchMode
                     statsOverlay:(BOOL)statsOverlay
                 videoScalingMode:(uint32_t)videoScalingMode {
     
@@ -86,7 +86,8 @@
         settingsToSave.preferredCodec = preferredCodec;
         settingsToSave.useFramePacing = useFramePacing;
         settingsToSave.enableHdr = enableHdr;
-        settingsToSave.absoluteTouchMode = absoluteTouchMode;
+        settingsToSave.touchMode = touchMode;
+        settingsToSave.absoluteTouchMode = (touchMode == TOUCH_MODE_DIRECT_MOUSE);
         settingsToSave.statsOverlay = statsOverlay;
         settingsToSave.videoScalingMode = videoScalingMode;
 

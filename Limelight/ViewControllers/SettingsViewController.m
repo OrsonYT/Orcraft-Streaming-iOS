@@ -329,7 +329,7 @@ static const int bitrateTable[] = {
     }
     
     [self.videoScalingSelector setSelectedSegmentIndex:currentSettings.videoScalingMode];
-    [self.touchModeSelector setSelectedSegmentIndex:currentSettings.absoluteTouchMode ? 1 : 0];
+    [self.touchModeSelector setSelectedSegmentIndex:currentSettings.touchMode];
     [self.touchModeSelector addTarget:self action:@selector(touchModeChanged) forControlEvents:UIControlEventValueChanged];
     [self.statsOverlaySelector setSelectedSegmentIndex:currentSettings.statsOverlay ? 1 : 0];
     [self.optimizeSettingsSelector setSelectedSegmentIndex:currentSettings.optimizeGames ? 1 : 0];
@@ -344,7 +344,7 @@ static const int bitrateTable[] = {
     [self.framerateSelector setSelectedSegmentIndex:framerate];
     [self.framerateSelector addTarget:self action:@selector(updateBitrate) forControlEvents:UIControlEventValueChanged];
     [self.onscreenControlSelector setSelectedSegmentIndex:onscreenControls];
-    [self.onscreenControlSelector setEnabled:!currentSettings.absoluteTouchMode];
+    [self.onscreenControlSelector setEnabled:currentSettings.touchMode == TOUCH_MODE_TRACKPAD];
     [self.bitrateSlider setMinimumValue:0];
     [self.bitrateSlider setMaximumValue:(sizeof(bitrateTable) / sizeof(*bitrateTable)) - 1];
     [self.bitrateSlider setValue:[self getSliderValueForBitrate:_bitrate] animated:YES];
@@ -354,8 +354,8 @@ static const int bitrateTable[] = {
 }
 
 - (void) touchModeChanged {
-    // Disable on-screen controls in absolute touch mode
-    [self.onscreenControlSelector setEnabled:[self.touchModeSelector selectedSegmentIndex] == 0];
+    // Disable on-screen controls outside trackpad mode
+    [self.onscreenControlSelector setEnabled:[self.touchModeSelector selectedSegmentIndex] == TOUCH_MODE_TRACKPAD];
 }
 
 - (void) updateBitrate {
@@ -635,7 +635,7 @@ static const int bitrateTable[] = {
     BOOL audioOnPC = [self.audioOnPCSelector selectedSegmentIndex] == 1;
     uint32_t preferredCodec = [self getChosenCodecPreference];
     BOOL useFramePacing = [self.framePacingSelector selectedSegmentIndex] == 1;
-    BOOL absoluteTouchMode = [self.touchModeSelector selectedSegmentIndex] == 1;
+    TouchMode touchMode = (TouchMode)[self.touchModeSelector selectedSegmentIndex];
     BOOL statsOverlay = [self.statsOverlaySelector selectedSegmentIndex] == 1;
     BOOL enableHdr = [self.hdrSelector selectedSegmentIndex] == 1;
     uint32_t videoScalingMode = (uint32_t)[self.videoScalingSelector selectedSegmentIndex];
@@ -653,7 +653,7 @@ static const int bitrateTable[] = {
                       preferredCodec:preferredCodec
                       useFramePacing:useFramePacing
                            enableHdr:enableHdr
-                   absoluteTouchMode:absoluteTouchMode
+                           touchMode:touchMode
                         statsOverlay:statsOverlay
                     videoScalingMode:videoScalingMode];
 }

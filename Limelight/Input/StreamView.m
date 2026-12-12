@@ -15,6 +15,7 @@
 #import "KeyboardSupport.h"
 #import "RelativeTouchHandler.h"
 #import "AbsoluteTouchHandler.h"
+#import "NativeTouchHandler.h"
 #import "KeyboardInputField.h"
 
 @implementation StreamView {
@@ -34,6 +35,7 @@
     CGPoint lastScrollTranslation;
     
     UIResponder* touchHandler;
+    TouchMode touchMode;
     
     id<UserInteractionDelegate> interactionDelegate;
     __weak ControllerSupport* controllerSupport;
@@ -71,18 +73,25 @@
     // tvOS requires RelativeTouchHandler to manage Apple Remote input
     self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
 #else
-    // iOS uses RelativeTouchHandler or AbsoluteTouchHandler depending on user preference
-    if (settings.absoluteTouchMode) {
-        self->touchHandler = [[AbsoluteTouchHandler alloc] initWithView:self];
-    }
-    else {
-        self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+    self->touchMode = settings.touchMode;
+    // iOS uses RelativeTouchHandler, AbsoluteTouchHandler, or NativeTouchHandler depending on user preference
+    switch (settings.touchMode) {
+        case TOUCH_MODE_DIRECT_MOUSE:
+            self->touchHandler = [[AbsoluteTouchHandler alloc] initWithView:self];
+            break;
+        case TOUCH_MODE_NATIVE_TOUCH:
+            self->touchHandler = [[NativeTouchHandler alloc] initWithView:self];
+            break;
+        case TOUCH_MODE_TRACKPAD:
+        default:
+            self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+            break;
     }
     
     onScreenControls = [[OnScreenControls alloc] initWithView:self controllerSup:controllerSupport streamConfig:streamConfig];
     OnScreenControlsLevel level = (OnScreenControlsLevel)[settings.onscreenControls integerValue];
-    if (settings.absoluteTouchMode) {
-        Log(LOG_I, @"On-screen controls disabled in absolute touch mode");
+    if (settings.touchMode != TOUCH_MODE_TRACKPAD) {
+        Log(LOG_I, @"On-screen controls disabled outside trackpad mode");
         [onScreenControls setLevel:OnScreenControlsLevelOff];
     }
     else if (level == OnScreenControlsLevelAuto) {
@@ -390,7 +399,9 @@
         // is triggered.
         [touchHandler touchesBegan:touches withEvent:event];
         
-        if ([[event allTouches] count] == 3) {
+        BOOL nativeTouchActive = (self->touchMode == TOUCH_MODE_NATIVE_TOUCH) &&
+                                 (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS);
+        if (!nativeTouchActive && [[event allTouches] count] == 3) {
             if (isInputingText) {
                 Log(LOG_D, @"Closing the keyboard");
                 [keyInputField resignFirstResponder];
@@ -923,6 +934,43 @@
 #if !TARGET_OS_TV
 - (BOOL)isMultipleTouchEnabled {
     return YES;
+}
+
+- (void)setTouchMode:(TouchMode)mode {
+    self->touchMode = mode;
+    switch (mode) {
+        case TOUCH_MODE_DIRECT_MOUSE:
+            self->touchHandler = [[AbsoluteTouchHandler alloc] initWithView:self];
+            break;
+        case TOUCH_MODE_NATIVE_TOUCH:
+            self->touchHandler = [[NativeTouchHandler alloc] initWithView:self];
+            break;
+        case TOUCH_MODE_TRACKPAD:
+        default:
+            self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+            break;
+    }
+}
+
+- (void)toggleKeyboard {
+    if (isInputingText) {
+        [keyInputField resignFirstResponder];
+        isInputingText = false;
+    } else {
+        keyInputField.delegate = self;
+        keyInputField.text = @"0";
+        [keyInputField becomeFirstResponder];
+        isInputingText = true;
+    }
+}
+
+- (void)toggleOnScreenControls {
+    if ([onScreenControls getLevel] == OnScreenControlsLevelOff) {
+        [onScreenControls setLevel:OnScreenControlsLevelFull];
+        [onScreenControls show];
+    } else {
+        [onScreenControls setLevel:OnScreenControlsLevelOff];
+    }
 }
 #endif
 

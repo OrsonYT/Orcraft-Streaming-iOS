@@ -14,6 +14,12 @@ typedef NS_ENUM(int32_t, ResolutionMode) {
     RESOLUTION_MODE_FULL = 2,
 };
 
+typedef NS_ENUM(int32_t, TouchMode) {
+    TOUCH_MODE_TRACKPAD = 0,
+    TOUCH_MODE_DIRECT_MOUSE = 1,
+    TOUCH_MODE_NATIVE_TOUCH = 2,
+};
+
 @interface TemporarySettings : NSObject
 
 @property (nonatomic, retain) Settings * parent;
@@ -38,7 +44,7 @@ typedef NS_ENUM(int32_t, ResolutionMode) {
 @property (nonatomic) BOOL playAudioOnPC;
 @property (nonatomic) BOOL optimizeGames;
 @property (nonatomic) BOOL enableHdr;
-@property (nonatomic) BOOL absoluteTouchMode;
+@property (nonatomic) TouchMode touchMode;
 @property (nonatomic) BOOL statsOverlay;
 @property (nonatomic) enum {
     VIDEO_SCALING_FIT,

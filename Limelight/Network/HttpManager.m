@@ -381,6 +381,16 @@
     return [self createRequestFromString:urlString timeout:LONG_TIMEOUT_SEC];
 }
 
+- (NSURLRequest*) newTouchKeyboardRequest:(BOOL)enabled {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+
+    NSString* urlString = [NSString stringWithFormat:@"%@/orcraft/touchkeyboard?uniqueid=%@&enabled=%@",
+                           _baseHTTPSURL, _uniqueId, enabled ? @"1" : @"0"];
+    return [self createRequestFromString:urlString timeout:5];
+}
+
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString *)appId {
     if (![self ensureHttpsUrlPopulated:NO]) {
         return nil;
