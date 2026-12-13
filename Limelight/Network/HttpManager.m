@@ -401,6 +401,26 @@
     return [self createRequestFromString:urlString timeout:5];
 }
 
+- (NSURLRequest*) newGetClipboardRequest {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+    NSString* urlString = [NSString stringWithFormat:@"%@/orcraft/clipboard?uniqueid=%@", _baseHTTPSURL, _uniqueId];
+    return [self createRequestFromString:urlString timeout:3];
+}
+
+- (NSURLRequest*) newSetClipboardRequestWithText:(NSString*)text {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+    NSString* urlString = [NSString stringWithFormat:@"%@/orcraft/clipboard?uniqueid=%@", _baseHTTPSURL, _uniqueId];
+    NSMutableURLRequest* req = (NSMutableURLRequest*)[self createRequestFromString:urlString timeout:3];
+    req.HTTPMethod = @"POST";
+    req.HTTPBody = [(text ?: @"") dataUsingEncoding:NSUTF8StringEncoding];
+    [req setValue:@"text/plain; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
+    return req;
+}
+
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString *)appId {
     if (![self ensureHttpsUrlPopulated:NO]) {
         return nil;

@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)quickMenuDidChangeBitrate:(NSInteger)bitrateKbps;
 - (void)quickMenuDidToggleWindowsTouchKeyboard:(BOOL)enabled;
 - (void)quickMenuDidChangeWindowsDisplayScale:(NSInteger)scalePercent;
+- (void)quickMenuSyncClipboardToHost;
+- (void)quickMenuSyncClipboardFromHost;
 @end
 
 @interface QuickMenuOverlayView : UIView

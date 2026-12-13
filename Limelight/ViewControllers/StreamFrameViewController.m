@@ -862,6 +862,45 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [self returnToMainFrame];
 }
 
+- (void)quickMenuSyncClipboardToHost {
+    StreamConfiguration *cfg = self.streamConfig;
+    if (cfg == nil || cfg.host == nil) return;
+    NSString *text = [UIPasteboard generalPasteboard].string ?: @"";
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        HttpManager *hMan = [[HttpManager alloc] initWithAddress:cfg.host
+                                                       httpsPort:cfg.httpsPort
+                                                      serverCert:cfg.serverCert];
+        NSURLRequest *req = [hMan newSetClipboardRequestWithText:text];
+        if (req != nil) {
+            HttpResponse *resp = [[HttpResponse alloc] init];
+            [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+        }
+    });
+}
+
+- (void)quickMenuSyncClipboardFromHost {
+    StreamConfiguration *cfg = self.streamConfig;
+    if (cfg == nil || cfg.host == nil) return;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        HttpManager *hMan = [[HttpManager alloc] initWithAddress:cfg.host
+                                                       httpsPort:cfg.httpsPort
+                                                      serverCert:cfg.serverCert];
+        NSURLRequest *req = [hMan newGetClipboardRequest];
+        if (req != nil) {
+            HttpResponse *resp = [[HttpResponse alloc] init];
+            [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+            if (resp.data != nil) {
+                NSString *text = [[NSString alloc] initWithData:resp.data encoding:NSUTF8StringEncoding];
+                if (text != nil) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [UIPasteboard generalPasteboard].string = text;
+                    });
+                }
+            }
+        }
+    });
+}
+
 - (void)quickMenuDidRequestRestart {
     // Wait briefly for the Quick Menu to disappear before snapshotting the stream,
     // then stop the old stream and wait for Connection::terminate's async cleanup

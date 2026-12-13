@@ -29,6 +29,8 @@
 - (NSURLRequest*) newQuitAppRequest;
 - (NSURLRequest*) newTouchKeyboardRequest:(BOOL)enabled;
 - (NSURLRequest*) newDisplaySettingsRequestWithWidth:(int)width height:(int)height scale:(int)scalePercent;
+- (NSURLRequest*) newGetClipboardRequest;
+- (NSURLRequest*) newSetClipboardRequestWithText:(NSString*)text;
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString*)appId;
 - (void) executeRequestSynchronously:(HttpRequest*)request;
 - (NSData*) executeRawRequestWithPath:(NSString*)path

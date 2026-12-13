@@ -139,12 +139,16 @@
     _settingsPanel = [self buildSettingsPanel];
     [_backdropView addSubview:_settingsPanel];
 
+    NSLayoutConstraint *settingsIdealW = [_settingsPanel.widthAnchor constraintEqualToConstant:320];
+    settingsIdealW.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
         [_shortcutsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
         [_shortcutsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
+        [_shortcutsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
         [_settingsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
         [_settingsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
-        [_settingsPanel.widthAnchor constraintEqualToConstant:300],
+        settingsIdealW,
+        [_settingsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
     ]];
 
     // Bottom action bar
@@ -234,6 +238,12 @@
             @{@"name": @"Win+D", @"vk": @(0x44), @"mod": @(MODIFIER_META)},
             @{@"name": @"Ctrl+Shift+Esc", @"vk": @(0x1B), @"mod": @(MODIFIER_CTRL | MODIFIER_SHIFT)},
             @{@"name": @"Win+Tab", @"vk": @(0x09), @"mod": @(MODIFIER_META)},
+            @{@"name": @"Win+L", @"vk": @(0x4C), @"mod": @(MODIFIER_META)},
+        ],
+        @[
+            @{@"name": @"Ctrl+C", @"vk": @(0x43), @"mod": @(MODIFIER_CTRL)},
+            @{@"name": @"Ctrl+V", @"vk": @(0x56), @"mod": @(MODIFIER_CTRL)},
+            @{@"name": @"Win+E", @"vk": @(0x45), @"mod": @(MODIFIER_META)},
             @{@"name": @"Esc", @"vk": @(0x1B), @"mod": @(0)},
         ],
     ];
@@ -250,13 +260,45 @@
             b.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
             b.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.25 alpha:1.0];
             b.layer.cornerRadius = 8;
-            b.contentEdgeInsets = UIEdgeInsetsMake(8, 10, 8, 10);
+            b.contentEdgeInsets = UIEdgeInsetsMake(8, 8, 8, 8);
             b.tag = ([item[@"vk"] integerValue] << 8) | [item[@"mod"] integerValue];
             [b addTarget:self action:@selector(onShortcutTapped:) forControlEvents:UIControlEventTouchUpInside];
             [row addArrangedSubview:b];
         }
         [outer addArrangedSubview:row];
     }
+
+    // Bidirectional clipboard sync row
+    UIStackView *clipRow = [[UIStackView alloc] init];
+    clipRow.axis = UILayoutConstraintAxisHorizontal;
+    clipRow.spacing = 8;
+    clipRow.distribution = UIStackViewDistributionFillEqually;
+
+    UIButton *sendClip = [UIButton buttonWithType:UIButtonTypeSystem];
+    [sendClip setTitle:@"Presse-papiers → PC" forState:UIControlStateNormal];
+    [sendClip setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    sendClip.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+    sendClip.backgroundColor = [UIColor colorWithRed:0.17 green:0.21 blue:0.34 alpha:1.0];
+    sendClip.layer.cornerRadius = 8;
+    sendClip.layer.borderWidth = 1;
+    sendClip.layer.borderColor = [UIColor colorWithRed:0.96 green:0.62 blue:0.04 alpha:0.55].CGColor;
+    sendClip.contentEdgeInsets = UIEdgeInsetsMake(8, 8, 8, 8);
+    [sendClip addTarget:self action:@selector(onSendClipboard) forControlEvents:UIControlEventTouchUpInside];
+    [clipRow addArrangedSubview:sendClip];
+
+    UIButton *recvClip = [UIButton buttonWithType:UIButtonTypeSystem];
+    [recvClip setTitle:@"PC → Appareil" forState:UIControlStateNormal];
+    [recvClip setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    recvClip.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+    recvClip.backgroundColor = [UIColor colorWithRed:0.17 green:0.21 blue:0.34 alpha:1.0];
+    recvClip.layer.cornerRadius = 8;
+    recvClip.layer.borderWidth = 1;
+    recvClip.layer.borderColor = [UIColor colorWithRed:0.96 green:0.62 blue:0.04 alpha:0.55].CGColor;
+    recvClip.contentEdgeInsets = UIEdgeInsetsMake(8, 8, 8, 8);
+    [recvClip addTarget:self action:@selector(onReceiveClipboard) forControlEvents:UIControlEventTouchUpInside];
+    [clipRow addArrangedSubview:recvClip];
+
+    [outer addArrangedSubview:clipRow];
 
     [NSLayoutConstraint activateConstraints:@[
         [outer.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
@@ -653,6 +695,16 @@
 - (void)onWindowsTouchKeyboardToggled:(UISwitch *)sender {
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:@"windowsTouchKeyboard"];
     [self.delegate quickMenuDidToggleWindowsTouchKeyboard:sender.isOn];
+}
+
+- (void)onSendClipboard {
+    [self.delegate quickMenuSyncClipboardToHost];
+    [self hideMenu];
+}
+
+- (void)onReceiveClipboard {
+    [self.delegate quickMenuSyncClipboardFromHost];
+    [self hideMenu];
 }
 
 @end
