@@ -451,7 +451,6 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
         BOOL winKbEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"windowsTouchKeyboard"];
         [self syncWindowsTouchKeyboard:(winKbEnabled && self->_settings.touchMode == TOUCH_MODE_NATIVE_TOUCH)];
-        [self syncWindowsDisplaySettings];
 #endif
         
         [self->_streamView showOnScreenControls];

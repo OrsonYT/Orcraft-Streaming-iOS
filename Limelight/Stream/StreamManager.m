@@ -115,7 +115,17 @@
     [_connection terminate];
 }
 
+- (void) syncOrcraftDisplaySettings:(HttpManager*)hMan {
+    int winScale = (int)[[NSUserDefaults standardUserDefaults] integerForKey:@"windowsDisplayScale"];
+    NSURLRequest *req = [hMan newDisplaySettingsRequestWithWidth:_config.width height:_config.height scale:winScale];
+    if (req != nil) {
+        HttpResponse *resp = [[HttpResponse alloc] init];
+        [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+    }
+}
+
 - (BOOL) launchApp:(HttpManager*)hMan receiveSessionUrl:(NSString**)sessionUrl {
+    [self syncOrcraftDisplaySettings:hMan];
     HttpResponse* launchResp = [[HttpResponse alloc] init];
     [hMan executeRequestSynchronously:[HttpRequest requestForResponse:launchResp withUrlRequest:[hMan newLaunchOrResumeRequest:@"launch" config:_config]]];
     NSString *gameSession = [launchResp getStringTag:@"gamesession"];
@@ -134,6 +144,7 @@
 }
 
 - (BOOL) resumeApp:(HttpManager*)hMan receiveSessionUrl:(NSString**)sessionUrl {
+    [self syncOrcraftDisplaySettings:hMan];
     HttpResponse* resumeResp = [[HttpResponse alloc] init];
     [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resumeResp withUrlRequest:[hMan newLaunchOrResumeRequest:@"resume" config:_config]]];
     NSString* resume = [resumeResp getStringTag:@"resume"];

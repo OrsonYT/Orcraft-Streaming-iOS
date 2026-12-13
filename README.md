@@ -49,7 +49,10 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 
 ### 🖥️ Résolution & Mise à l'échelle Windows (DPI) automatiques par appareil
 - Nouveau sélecteur **Mise à l'échelle Windows** (`Auto`, `100%` à `300%`) disponible dans les paramètres (sous Résolution) **et** en direct dans le Menu Rapide.
-- Dès l'ouverture du PC depuis ton iPhone/iPad, applique automatiquement la résolution choisie (si supportée par l'écran) et le niveau de mise à l'échelle DPI sur Windows via **Orcraft Host**.
+- Envoyé de façon synchrone avant le lancement/reprise du stream pour adapter la résolution et le DPI de Windows sur l'écran actif, avec restauration automatique à la déconnexion.
+
+### 🎨 Identité visuelle & Logo anneau Orcraft
+- Nouveau logo **anneau ambré Orcraft** appliqué sur toutes les tailles d'icône d'application iPhone/iPad (`AppIcon` conforme App Store Connect) et sur le bouton circulaire flottant du Menu Rapide.
 
 ---
 
