@@ -11,7 +11,7 @@
 | **Orcraft Host** | Serveur hôte (Windows) | [`OrsonYT/Sunshine`](https://github.com/OrsonYT/Sunshine) | [LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) |
 | **Orcraft Streaming Desktop** | Windows, macOS, Linux | [`OrsonYT/moonlight-qt`](https://github.com/OrsonYT/moonlight-qt) | [Moonlight PC (`moonlight-qt`)](https://github.com/moonlight-stream/moonlight-qt) |
 | **Orcraft Streaming Android** | Android | [`OrsonYT/moonlight-android`](https://github.com/OrsonYT/moonlight-android) | [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) |
-| **Orcraft Streaming iOS** | iOS / iPadOS | [`OrsonYT/moonlight-ios`](https://github.com/OrsonYT/moonlight-ios) | [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios) |
+| **Orcraft Streaming iOS** *(ce dépôt)* | iOS / iPadOS | [`OrsonYT/moonlight-ios`](https://github.com/OrsonYT/moonlight-ios) | [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios) |
 
 ---
 
@@ -19,27 +19,31 @@
 
 Par rapport à Moonlight iOS officiel, **Orcraft Streaming iOS** ajoute :
 
-### 👆 Trois modes tactiles sélectionnables
-Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonlight v1.12`) et modifiables en direct depuis le menu rapide :
+### 👆 Trois modes tactiles sélectionnables (dont le vrai Tactile natif Windows)
+Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonlight v1.12`) **et** modifiables en direct depuis la pilule en haut à droite du Menu Rapide :
 - **Trackpad** : conserve le fonctionnement trackpad classique.
-- **Souris directe** : simule un clic souris à l'endroit touché.
-- **Tactile natif** (`NativeTouchHandler`) : transmet de véritables interactions tactiles à Windows via ses API natives (`LiSendTouchEvent`), avec prise en charge complète du **multitouch**, du **zoom**, des **gestes** et des **indicateurs visuels tactiles Windows**.
+- **Souris directe** : simule un clic souris exactement à l'endroit touché.
+- **Tactile natif Windows** (`NativeTouchHandler`) : transmet de véritables interactions tactiles à Windows via ses API natives (`LiSendTouchEvent` + `libvirtualhid` côté hôte), avec prise en charge complète du **multitouch**, du **zoom (pincement)**, des **gestes tactiles** et des **indicateurs visuels tactiles Windows**.
 
-### ⌨️ Clavier tactile Windows 11 automatique (avec Orcraft Host)
+### ⌨️ Clavier tactile Windows 11 automatique et instantané (avec Orcraft Host)
 - Interrupteur dédié dans les réglages rapides (*Clavier visuel Windows*, activé par défaut).
-- En mode **Tactile natif**, communique automatiquement avec **Orcraft Host** (`/orcraft/touchkeyboard`) pour activer instantanément le clavier tactile Windows 11 lors de la saisie, puis le restaurer dès que tu passes en Trackpad/Souris directe, désactives l'option ou quittes le stream.
+- En mode **Tactile natif**, communique automatiquement avec **Orcraft Host** (`/orcraft/touchkeyboard`) pour activer instantanément le clavier tactile Windows 11 lors de la saisie (via notification WNF côté hôte).
+- Se désactive et restaure automatiquement le réglage Windows dès que tu passes en Trackpad/Souris directe, désactives l'option, te déconnectes ou fermes Orcraft Host.
 
-### ⚡ Menu Rapide (Quick Menu) & Animations
-- **Bouton circulaire flottant** permanent en haut de l'écran (logo Moonlight) pour ouvrir le menu rapide.
-- **Sélecteur de mode tactile** en haut à droite pour basculer à la volée entre *Trackpad*, *Souris directe* et *Tactile natif*.
-- **Statistiques live** en haut à gauche (statut de connexion, FPS, latence, bande passante).
-- **Barre d'actions rapide** avec icônes SF Symbols :
-  - **Raccourcis Windows** (menu dédié : `Win`, `Alt+Tab`, `Ctrl+Alt+Suppr`, etc.)
-  - **Manette virtuelle** (affichage/masquage à la volée)
+### ⚡ Menu Rapide (Quick Menu) & Statistiques live
+- **Bouton circulaire flottant** permanent en haut de l'écran avec le **logo Moonlight** pour ouvrir le menu rapide.
+- **Pilule de mode tactile** en haut à droite pour basculer à la volée entre *Trackpad*, *Souris directe* et *Tactile natif*.
+- **Statistiques en temps réel** en haut à gauche (statut de connexion, FPS, latence, bande passante).
+- **Barre d'actions rapide** avec icônes natives SF Symbols :
+  - **Raccourcis Windows** (menu complet : touche Windows, `Alt+Tab`, `Ctrl+Alt+Suppr`, Gestionnaire des tâches, etc.)
+  - **Contrôleur virtuel** (afficher/masquer la manette virtuelle à l'écran)
   - **Clavier** & **Réglages rapides** (bitrate, clavier tactile Windows)
-  - **Redémarrer le streaming** (effet de flou natif `UIBlurEffect` sur l'image figée + icône animée et reconnexion sécurisée sans crash)
-  - **Quitter le streaming** et **Éteindre le PC**
-- **Animation de démarrage** centrée lors de la connexion au PC.
+  - **Redémarrer le streaming**
+  - **Quitter le streaming** et **Éteindre le PC hôte**
+
+### 🔄 Animations fluides de démarrage et de redémarrage
+- **Redémarrage du streaming** : fige la dernière image du bureau (sans le menu) avec un **effet de flou natif `UIBlurEffect`** et une **icône animée** (*Redémarrage du streaming…*), puis reconnecte proprement (gestion asynchrone sécurisée sans crash).
+- **Connexion au PC** : animation de démarrage centrée sur fond sombre lors de la sélection d'un PC.
 
 ---
 
@@ -61,8 +65,8 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 
 Un immense merci aux créateurs originaux et à toute la communauté open-source :
 
-- **[Moonlight Game Streaming](https://moonlight-stream.org/) et tous les [contributeurs de `moonlight-ios`](https://github.com/moonlight-stream/moonlight-ios/graphs/contributors)** (notamment Cameron Gutman, Diego Waxemberg, et toute la communauté Moonlight).
-- **[LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) et ses [contributeurs](https://github.com/LizardByte/Sunshine/graphs/contributors)** pour le serveur hôte et le support tactile natif.
+- **[Moonlight Game Streaming](https://moonlight-stream.org/) et tous les [contributeurs de `moonlight-ios`](https://github.com/moonlight-stream/moonlight-ios/graphs/contributors)** (notamment Cameron Gutman, Diego Waxemberg, et l'ensemble de la communauté Moonlight).
+- **[LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) et ses [contributeurs](https://github.com/LizardByte/Sunshine/graphs/contributors)** pour le serveur hôte et le support tactile natif Windows.
 
 ## 📄 Licence
 
