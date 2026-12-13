@@ -451,6 +451,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
         BOOL winKbEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"windowsTouchKeyboard"];
         [self syncWindowsTouchKeyboard:(winKbEnabled && self->_settings.touchMode == TOUCH_MODE_NATIVE_TOUCH)];
+        [self syncWindowsDisplaySettings];
 #endif
         
         [self->_streamView showOnScreenControls];
@@ -812,6 +813,26 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     });
 }
 
+- (void)syncWindowsDisplaySettings {
+    StreamConfiguration *cfg = self.streamConfig;
+    if (cfg == nil || cfg.host == nil) {
+        return;
+    }
+    int width = cfg.width;
+    int height = cfg.height;
+    int scale = (int)[[NSUserDefaults standardUserDefaults] integerForKey:@"windowsDisplayScale"];
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        HttpManager *hMan = [[HttpManager alloc] initWithAddress:cfg.host
+                                                       httpsPort:cfg.httpsPort
+                                                      serverCert:cfg.serverCert];
+        NSURLRequest *req = [hMan newDisplaySettingsRequestWithWidth:width height:height scale:scale];
+        if (req != nil) {
+            HttpResponse *resp = [[HttpResponse alloc] init];
+            [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+        }
+    });
+}
+
 - (void)quickMenuDidSelectTouchMode:(TouchMode)mode {
     _settings.touchMode = mode;
     [_streamView setTouchMode:mode];
@@ -900,6 +921,10 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 }
 - (void)quickMenuDidToggleWindowsTouchKeyboard:(BOOL)enabled {
     [self syncWindowsTouchKeyboard:(enabled && _settings.touchMode == TOUCH_MODE_NATIVE_TOUCH)];
+}
+
+- (void)quickMenuDidChangeWindowsDisplayScale:(NSInteger)scalePercent {
+    [self syncWindowsDisplaySettings];
 }
 #endif
 

@@ -391,6 +391,16 @@
     return [self createRequestFromString:urlString timeout:5];
 }
 
+- (NSURLRequest*) newDisplaySettingsRequestWithWidth:(int)width height:(int)height scale:(int)scalePercent {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+
+    NSString* urlString = [NSString stringWithFormat:@"%@/orcraft/display?uniqueid=%@&width=%d&height=%d&scale=%d",
+                           _baseHTTPSURL, _uniqueId, width, height, scalePercent];
+    return [self createRequestFromString:urlString timeout:5];
+}
+
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString *)appId {
     if (![self ensureHttpsUrlPopulated:NO]) {
         return nil;

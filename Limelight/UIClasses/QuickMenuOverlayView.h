@@ -19,6 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)quickMenuIsVirtualControllerVisible;
 - (void)quickMenuDidChangeBitrate:(NSInteger)bitrateKbps;
 - (void)quickMenuDidToggleWindowsTouchKeyboard:(BOOL)enabled;
+- (void)quickMenuDidChangeWindowsDisplayScale:(NSInteger)scalePercent;
 @end
 
 @interface QuickMenuOverlayView : UIView

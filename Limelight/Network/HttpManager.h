@@ -28,6 +28,7 @@
 - (NSURLRequest*) newLaunchOrResumeRequest:(NSString*)verb config:(StreamConfiguration*)config;
 - (NSURLRequest*) newQuitAppRequest;
 - (NSURLRequest*) newTouchKeyboardRequest:(BOOL)enabled;
+- (NSURLRequest*) newDisplaySettingsRequestWithWidth:(int)width height:(int)height scale:(int)scalePercent;
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString*)appId;
 - (void) executeRequestSynchronously:(HttpRequest*)request;
 - (NSData*) executeRawRequestWithPath:(NSString*)path

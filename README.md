@@ -45,6 +45,10 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 - **Redémarrage du streaming** : fige la dernière image du bureau (sans le menu) avec un **effet de flou natif `UIBlurEffect`** et une **icône animée** (*Redémarrage du streaming…*), puis reconnecte proprement (gestion asynchrone sécurisée sans crash).
 - **Connexion au PC** : animation de démarrage centrée sur fond sombre lors de la sélection d'un PC.
 
+### 🖥️ Résolution & Mise à l'échelle Windows (DPI) automatiques par appareil
+- Nouveau sélecteur **Mise à l'échelle Windows** (`Auto`, `100%` à `300%`) disponible dans les paramètres (sous Résolution) **et** en direct dans le Menu Rapide.
+- Dès l'ouverture du PC depuis ton iPhone/iPad, applique automatiquement la résolution choisie (si supportée par l'écran) et le niveau de mise à l'échelle DPI sur Windows via **Orcraft Host**.
+
 ---
 
 ## 🛠️ Compilation

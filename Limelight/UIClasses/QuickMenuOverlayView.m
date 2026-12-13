@@ -328,6 +328,48 @@
     [kbRow addArrangedSubview:kbSwitch];
     [stack addArrangedSubview:kbRow];
 
+    // Windows DPI Display Scale picker (Auto / 100%..300%)
+    UIStackView *scaleRow = [[UIStackView alloc] init];
+    scaleRow.axis = UILayoutConstraintAxisHorizontal;
+    scaleRow.alignment = UIStackViewAlignmentCenter;
+    scaleRow.spacing = 8;
+
+    UILabel *scaleLabel = [[UILabel alloc] init];
+    scaleLabel.text = @"Échelle Windows";
+    scaleLabel.textColor = [UIColor whiteColor];
+    scaleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+
+    NSInteger currentScale = [[NSUserDefaults standardUserDefaults] integerForKey:@"windowsDisplayScale"];
+    UIButton *scaleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [scaleBtn setTitle:(currentScale >= 100 ? [NSString stringWithFormat:@"%ld%%", (long)currentScale] : @"Auto") forState:UIControlStateNormal];
+    [scaleBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    scaleBtn.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    scaleBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
+    scaleBtn.layer.cornerRadius = 8;
+    scaleBtn.contentEdgeInsets = UIEdgeInsetsMake(5, 10, 5, 10);
+
+    NSArray<NSNumber *> *scales = @[@0, @100, @125, @150, @175, @200, @225, @250, @300];
+    NSMutableArray<UIAction *> *scaleActions = [NSMutableArray array];
+    __weak typeof(self) weakSelf = self;
+    __weak UIButton *weakScaleBtn = scaleBtn;
+    for (NSNumber *s in scales) {
+        NSInteger val = [s integerValue];
+        NSString *title = (val == 0) ? @"Auto (Ne pas modifier)" : [NSString stringWithFormat:@"%ld%%", (long)val];
+        UIAction *act = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__kindof UIAction * _Nonnull action) {
+            [[NSUserDefaults standardUserDefaults] setInteger:val forKey:@"windowsDisplayScale"];
+            [weakScaleBtn setTitle:(val >= 100 ? [NSString stringWithFormat:@"%ld%%", (long)val] : @"Auto") forState:UIControlStateNormal];
+            [weakSelf.delegate quickMenuDidChangeWindowsDisplayScale:val];
+        }];
+        act.state = (val == currentScale) ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [scaleActions addObject:act];
+    }
+    scaleBtn.menu = [UIMenu menuWithTitle:@"Mise à l'échelle Windows" children:scaleActions];
+    scaleBtn.showsMenuAsPrimaryAction = YES;
+
+    [scaleRow addArrangedSubview:scaleLabel];
+    [scaleRow addArrangedSubview:scaleBtn];
+    [stack addArrangedSubview:scaleRow];
+
     [NSLayoutConstraint activateConstraints:@[
         [stack.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
         [stack.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-14],
