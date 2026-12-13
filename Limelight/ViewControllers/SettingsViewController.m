@@ -225,52 +225,67 @@ static const int bitrateTable[] = {
     UITapGestureRecognizer *resolutionDisplayViewTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(resolutionDisplayViewTapped:)];
     [self.resolutionDisplayView addGestureRecognizer:resolutionDisplayViewTap];
 
-    // Add Windows Display Scaling picker right below the Resolution control
-    if ([self.resolutionDisplayView.superview isKindOfClass:[UIStackView class]]) {
-        UIStackView *parentStack = (UIStackView *)self.resolutionDisplayView.superview;
-        NSUInteger idx = [parentStack.arrangedSubviews indexOfObject:self.resolutionDisplayView];
-        if (idx != NSNotFound) {
-            UIStackView *scaleRow = [[UIStackView alloc] init];
-            scaleRow.axis = UILayoutConstraintAxisHorizontal;
-            scaleRow.alignment = UIStackViewAlignmentCenter;
-            scaleRow.distribution = UIStackViewDistributionEqualSpacing;
-            scaleRow.layoutMargins = UIEdgeInsetsMake(6, 4, 6, 4);
-            scaleRow.layoutMarginsRelativeArrangement = YES;
-
-            UILabel *scaleLabel = [[UILabel alloc] init];
-            scaleLabel.text = @"Mise à l'échelle Windows";
-            scaleLabel.textColor = [UIColor whiteColor];
-            scaleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-
-            NSInteger currentScale = [[NSUserDefaults standardUserDefaults] integerForKey:@"windowsDisplayScale"];
-            UIButton *scaleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-            [scaleBtn setTitle:(currentScale >= 100 ? [NSString stringWithFormat:@"%ld%%", (long)currentScale] : @"Auto") forState:UIControlStateNormal];
-            [scaleBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-            scaleBtn.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-            scaleBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
-            scaleBtn.layer.cornerRadius = 8;
-            scaleBtn.contentEdgeInsets = UIEdgeInsetsMake(6, 12, 6, 12);
-
-            NSArray<NSNumber *> *scales = @[@0, @100, @125, @150, @175, @200, @225, @250, @300];
-            NSMutableArray<UIAction *> *actions = [NSMutableArray array];
-            __weak UIButton *weakBtn = scaleBtn;
-            for (NSNumber *s in scales) {
-                NSInteger val = [s integerValue];
-                NSString *title = (val == 0) ? @"Auto (Ne pas modifier)" : [NSString stringWithFormat:@"%ld%%", (long)val];
-                UIAction *act = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__kindof UIAction * _Nonnull action) {
-                    [[NSUserDefaults standardUserDefaults] setInteger:val forKey:@"windowsDisplayScale"];
-                    [weakBtn setTitle:(val >= 100 ? [NSString stringWithFormat:@"%ld%%", (long)val] : @"Auto") forState:UIControlStateNormal];
-                }];
-                act.state = (val == currentScale) ? UIMenuElementStateOn : UIMenuElementStateOff;
-                [actions addObject:act];
+    // Insert Windows Display Scaling selector directly below Resolution Display View in the fixed-frame scrollView
+    UIView *container = self.resolutionDisplayView.superview;
+    if (container != nil) {
+        CGFloat insertY = CGRectGetMaxY(self.resolutionDisplayView.frame) + 10.0;
+        CGFloat shiftAmount = 72.0;
+        for (UIView *sub in container.subviews) {
+            if (sub == self.resolutionDisplayView) continue;
+            if (![sub isKindOfClass:[UILabel class]] &&
+                ![sub isKindOfClass:[UISegmentedControl class]] &&
+                ![sub isKindOfClass:[UISlider class]] &&
+                ![sub isKindOfClass:[UIButton class]] &&
+                sub.frame.size.height < 10.0) {
+                continue;
             }
-            scaleBtn.menu = [UIMenu menuWithTitle:@"Mise à l'échelle Windows" children:actions];
-            scaleBtn.showsMenuAsPrimaryAction = YES;
-
-            [scaleRow addArrangedSubview:scaleLabel];
-            [scaleRow addArrangedSubview:scaleBtn];
-            [parentStack insertArrangedSubview:scaleRow atIndex:idx + 1];
+            if (sub.frame.origin.y >= CGRectGetMaxY(self.resolutionDisplayView.frame) - 2.0) {
+                sub.frame = CGRectOffset(sub.frame, 0, shiftAmount);
+            }
         }
+
+        CGFloat x = self.resolutionDisplayView.frame.origin.x;
+        CGFloat w = self.resolutionDisplayView.frame.size.width;
+
+        UILabel *scaleLabel = [[UILabel alloc] initWithFrame:CGRectMake(x + 6.0, insertY, w - 12.0, 22.0)];
+        scaleLabel.text = @"Mise à l'échelle Windows";
+        scaleLabel.textColor = [UIColor colorWithRed:0.95 green:0.97 blue:1.0 alpha:1.0];
+        scaleLabel.font = [UIFont boldSystemFontOfSize:17.0];
+        [container addSubview:scaleLabel];
+
+        NSInteger currentScale = [[NSUserDefaults standardUserDefaults] integerForKey:@"windowsDisplayScale"];
+        UIButton *scaleBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+        scaleBtn.frame = CGRectMake(x, insertY + 26.0, w, 34.0);
+        NSString *currentTitle = (currentScale >= 100)
+            ? [NSString stringWithFormat:@"%ld%%  ▾", (long)currentScale]
+            : @"Auto (Ne pas modifier)  ▾";
+        [scaleBtn setTitle:currentTitle forState:UIControlStateNormal];
+        [scaleBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        scaleBtn.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+        scaleBtn.backgroundColor = [UIColor colorWithRed:0.67 green:0.62 blue:1.0 alpha:0.25];
+        scaleBtn.layer.cornerRadius = 8.0;
+        scaleBtn.layer.borderWidth = 1.0;
+        scaleBtn.layer.borderColor = [UIColor colorWithRed:0.67 green:0.62 blue:1.0 alpha:0.65].CGColor;
+
+        NSArray<NSNumber *> *scales = @[@0, @100, @125, @150, @175, @200, @225, @250, @300];
+        NSMutableArray<UIAction *> *actions = [NSMutableArray array];
+        __weak UIButton *weakBtn = scaleBtn;
+        for (NSNumber *s in scales) {
+            NSInteger val = [s integerValue];
+            NSString *title = (val == 0) ? @"Auto (Ne pas modifier)" : [NSString stringWithFormat:@"%ld%%", (long)val];
+            UIAction *act = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(__kindof UIAction * _Nonnull action) {
+                [[NSUserDefaults standardUserDefaults] setInteger:val forKey:@"windowsDisplayScale"];
+                NSString *btnTitle = (val >= 100)
+                    ? [NSString stringWithFormat:@"%ld%%  ▾", (long)val]
+                    : @"Auto (Ne pas modifier)  ▾";
+                [weakBtn setTitle:btnTitle forState:UIControlStateNormal];
+            }];
+            act.state = (val == currentScale) ? UIMenuElementStateOn : UIMenuElementStateOff;
+            [actions addObject:act];
+        }
+        scaleBtn.menu = [UIMenu menuWithTitle:@"Mise à l'échelle Windows" children:actions];
+        scaleBtn.showsMenuAsPrimaryAction = YES;
+        [container addSubview:scaleBtn];
     }
     
     _resolutionTable[0] = CGSizeMake(640, 360);
