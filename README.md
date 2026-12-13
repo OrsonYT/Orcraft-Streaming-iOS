@@ -1,6 +1,6 @@
 # Orcraft Streaming — iOS / iPadOS
 
-**Client iOS / iPadOS de streaming faible latence basé sur [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios), conçu pour fonctionner avec [Orcraft Host](https://github.com/OrsonYT/Sunshine).**
+**Client iOS / iPadOS de streaming faible latence basé sur [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios), conçu pour fonctionner avec [Orcraft Host](https://github.com/OrsonYT/Orcraft-Host).**
 
 ---
 
@@ -8,10 +8,10 @@
 
 | Projet | Plateforme | Dépôt GitHub | Basé sur |
 | :--- | :--- | :--- | :--- |
-| **Orcraft Host** | Serveur hôte (Windows) | [`OrsonYT/Sunshine`](https://github.com/OrsonYT/Sunshine) | [LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) |
-| **Orcraft Streaming Desktop** | Windows, macOS, Linux | [`OrsonYT/moonlight-qt`](https://github.com/OrsonYT/moonlight-qt) | [Moonlight PC (`moonlight-qt`)](https://github.com/moonlight-stream/moonlight-qt) |
-| **Orcraft Streaming Android** | Android | [`OrsonYT/moonlight-android`](https://github.com/OrsonYT/moonlight-android) | [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) |
-| **Orcraft Streaming iOS** *(ce dépôt)* | iOS / iPadOS | [`OrsonYT/moonlight-ios`](https://github.com/OrsonYT/moonlight-ios) | [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios) |
+| **Orcraft Host** | Serveur hôte (Windows) | [`OrsonYT/Orcraft-Host`](https://github.com/OrsonYT/Orcraft-Host) | [LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) |
+| **Orcraft Streaming Desktop** | Windows, macOS, Linux | [`OrsonYT/Orcraft-Streaming-Desktop`](https://github.com/OrsonYT/Orcraft-Streaming-Desktop) | [Moonlight PC (`moonlight-qt`)](https://github.com/moonlight-stream/moonlight-qt) |
+| **Orcraft Streaming Android** | Android | [`OrsonYT/Orcraft-Streaming-Android`](https://github.com/OrsonYT/Orcraft-Streaming-Android) | [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) |
+| **Orcraft Streaming iOS** *(ce dépôt)* | iOS / iPadOS | [`OrsonYT/Orcraft-Streaming-iOS`](https://github.com/OrsonYT/Orcraft-Streaming-iOS) | [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios) |
 
 ---
 
@@ -52,8 +52,8 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 1. Installer **Xcode** depuis l'App Store.
 2. Cloner le dépôt et télécharger les dépendances :
    ```bash
-   git clone --recursive https://github.com/OrsonYT/moonlight-ios.git
-   cd moonlight-ios
+   git clone --recursive https://github.com/OrsonYT/Orcraft-Streaming-iOS.git
+   cd Orcraft-Streaming-iOS
    python3 setup-deps.py
    ```
 3. Ouvrir `Moonlight.xcodeproj` dans Xcode.
