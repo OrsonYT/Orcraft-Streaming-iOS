@@ -52,8 +52,12 @@
 	<array>
 		<string>_nvstream._tcp</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Orcraft Streaming uses Bluetooth to support wireless game controllers and input devices during streaming.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Orcraft Streaming does not actively use the camera; this permission description is required by underlying input and multimedia frameworks.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Moonlight uses the local network to connect to your gaming PC for streaming.</string>
+	<string>Orcraft Streaming uses the local network to connect to your PC for streaming.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
