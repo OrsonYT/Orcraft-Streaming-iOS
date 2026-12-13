@@ -1,26 +1,69 @@
-# Moonlight iOS/tvOS
+# Orcraft Streaming — iOS / iPadOS
 
-[![CI](https://github.com/moonlight-stream/moonlight-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/moonlight-stream/moonlight-ios/actions/workflows/ci.yml)
+**Client iOS / iPadOS de streaming faible latence basé sur [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios), conçu pour fonctionner avec [Orcraft Host](https://github.com/OrsonYT/Sunshine).**
 
-[Moonlight for iOS/tvOS](https://moonlight-stream.org) is an open source client for [Sunshine](https://github.com/LizardByte/Sunshine) and NVIDIA GameStream. Moonlight for iOS/tvOS allows you to stream your full collection of games and apps from your powerful desktop computer to your iOS device or Apple TV.
+---
 
-Moonlight also has a [PC client](https://github.com/moonlight-stream/moonlight-qt) and [Android client](https://github.com/moonlight-stream/moonlight-android).
+## 📦 Écosystème Orcraft
 
-Check out [the Moonlight wiki](https://github.com/moonlight-stream/moonlight-docs/wiki) for more detailed project information, setup guide, or troubleshooting steps.
+| Projet | Plateforme | Dépôt GitHub | Basé sur |
+| :--- | :--- | :--- | :--- |
+| **Orcraft Host** | Serveur hôte (Windows) | [`OrsonYT/Sunshine`](https://github.com/OrsonYT/Sunshine) | [LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) |
+| **Orcraft Streaming Desktop** | Windows, macOS, Linux | [`OrsonYT/moonlight-qt`](https://github.com/OrsonYT/moonlight-qt) | [Moonlight PC (`moonlight-qt`)](https://github.com/moonlight-stream/moonlight-qt) |
+| **Orcraft Streaming Android** | Android | [`OrsonYT/moonlight-android`](https://github.com/OrsonYT/moonlight-android) | [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) |
+| **Orcraft Streaming iOS** | iOS / iPadOS | [`OrsonYT/moonlight-ios`](https://github.com/OrsonYT/moonlight-ios) | [Moonlight iOS](https://github.com/moonlight-stream/moonlight-ios) |
 
-[![Moonlight for iOS and tvOS](https://moonlight-stream.org/images/App_Store_Badge_135x40.svg)](https://apps.apple.com/us/app/moonlight-game-streaming/id1000551566)
+---
 
-## Building
-* Install Xcode from the [App Store page](https://apps.apple.com/us/app/xcode/id497799835)
-* Run `git clone --recursive https://github.com/moonlight-stream/moonlight-ios.git`
-  *  If you've already clone the repo without `--recursive`, run `git submodule update --init --recursive`
-* Run `python3 setup-deps.py` from within `moonlight-ios/` to download prebuilt dependencies
-  * Perform `git submodule update --init --recursive` and `python3 setup-deps.py` each time you pull new changes from the Git repository
-* Open Moonlight.xcodeproj in Xcode
-* To run on a real device, you will need to locally modify the signing options:
-    * Click on "Moonlight" at the top of the left sidebar
-    * Click on the "Signing & Capabilities" tab
-    * Under "Targets", select "Moonlight" (for iOS/iPadOS) or "Moonlight TV" (for tvOS)
-    * In the "Team" dropdown, select your name. If your name doesn't appear, you may need to sign into Xcode with your Apple account.
-    * Change the "Bundle Identifier" to something different. You can add your name or some random letters to make it unique.
-    * Now you can select your Apple device in the top bar as a target and click the Play button to run.
+## ✨ Nouveautés & Changements dans Orcraft Streaming iOS
+
+Par rapport à Moonlight iOS officiel, **Orcraft Streaming iOS** ajoute :
+
+### 👆 Trois modes tactiles sélectionnables
+Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonlight v1.12`) et modifiables en direct depuis le menu rapide :
+- **Trackpad** : conserve le fonctionnement trackpad classique.
+- **Souris directe** : simule un clic souris à l'endroit touché.
+- **Tactile natif** (`NativeTouchHandler`) : transmet de véritables interactions tactiles à Windows via ses API natives (`LiSendTouchEvent`), avec prise en charge complète du **multitouch**, du **zoom**, des **gestes** et des **indicateurs visuels tactiles Windows**.
+
+### ⌨️ Clavier tactile Windows 11 automatique (avec Orcraft Host)
+- Interrupteur dédié dans les réglages rapides (*Clavier visuel Windows*, activé par défaut).
+- En mode **Tactile natif**, communique automatiquement avec **Orcraft Host** (`/orcraft/touchkeyboard`) pour activer instantanément le clavier tactile Windows 11 lors de la saisie, puis le restaurer dès que tu passes en Trackpad/Souris directe, désactives l'option ou quittes le stream.
+
+### ⚡ Menu Rapide (Quick Menu) & Animations
+- **Bouton circulaire flottant** permanent en haut de l'écran (logo Moonlight) pour ouvrir le menu rapide.
+- **Sélecteur de mode tactile** en haut à droite pour basculer à la volée entre *Trackpad*, *Souris directe* et *Tactile natif*.
+- **Statistiques live** en haut à gauche (statut de connexion, FPS, latence, bande passante).
+- **Barre d'actions rapide** avec icônes SF Symbols :
+  - **Raccourcis Windows** (menu dédié : `Win`, `Alt+Tab`, `Ctrl+Alt+Suppr`, etc.)
+  - **Manette virtuelle** (affichage/masquage à la volée)
+  - **Clavier** & **Réglages rapides** (bitrate, clavier tactile Windows)
+  - **Redémarrer le streaming** (effet de flou natif `UIBlurEffect` sur l'image figée + icône animée et reconnexion sécurisée sans crash)
+  - **Quitter le streaming** et **Éteindre le PC**
+- **Animation de démarrage** centrée lors de la connexion au PC.
+
+---
+
+## 🛠️ Compilation
+
+1. Installer **Xcode** depuis l'App Store.
+2. Cloner le dépôt et télécharger les dépendances :
+   ```bash
+   git clone --recursive https://github.com/OrsonYT/moonlight-ios.git
+   cd moonlight-ios
+   python3 setup-deps.py
+   ```
+3. Ouvrir `Moonlight.xcodeproj` dans Xcode.
+4. Dans l'onglet **Signing & Capabilities** de la cible `Moonlight`, sélectionner ton compte développeur (*Team*) et personnaliser le *Bundle Identifier* pour compiler sur ton iPhone/iPad (ou lancer directement sur simulateur).
+
+---
+
+## 🙏 Remerciements & Crédits
+
+Un immense merci aux créateurs originaux et à toute la communauté open-source :
+
+- **[Moonlight Game Streaming](https://moonlight-stream.org/) et tous les [contributeurs de `moonlight-ios`](https://github.com/moonlight-stream/moonlight-ios/graphs/contributors)** (notamment Cameron Gutman, Diego Waxemberg, et toute la communauté Moonlight).
+- **[LizardByte / Sunshine](https://github.com/LizardByte/Sunshine) et ses [contributeurs](https://github.com/LizardByte/Sunshine/graphs/contributors)** pour le serveur hôte et le support tactile natif.
+
+## 📄 Licence
+
+Ce projet est distribué sous licence **GPL-3.0**, conformément à Moonlight iOS. Voir [LICENSE](LICENSE).
