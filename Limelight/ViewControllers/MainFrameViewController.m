@@ -1714,6 +1714,12 @@ static NSMutableSet* hostList;
     }
 #endif
     [self.collectionView reloadData];
+#if !TARGET_OS_TV
+    [self.collectionView layoutIfNeeded];
+    [self.collectionView setContentOffset:CGPointMake(-self.collectionView.adjustedContentInset.left,
+                                                      -self.collectionView.adjustedContentInset.top)
+                                 animated:NO];
+#endif
 }
 
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
