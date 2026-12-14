@@ -99,6 +99,14 @@
     if (serverCodecModeString != nil) {
         host.serverCodecModeSupport = [[serverCodecModeString trim] intValue];
     }
+
+    NSString *orcraftSpecs = [[self getStringTag:@"OrcraftSpecs"] trim];
+    if (orcraftSpecs != nil && orcraftSpecs.length > 0) {
+        host.hardwareSpecs = orcraftSpecs;
+        if (host.uuid != nil && host.uuid.length > 0) {
+            [[NSUserDefaults standardUserDefaults] setObject:orcraftSpecs forKey:[@"orcraft_pc_specs_" stringByAppendingString:host.uuid]];
+        }
+    }
 }
 
 @end

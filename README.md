@@ -51,8 +51,11 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 - Nouveau sélecteur **Mise à l'échelle Windows** (`Auto`, `100%` à `300%`) disponible dans les paramètres (sous Résolution) **et** en direct dans le Menu Rapide.
 - Envoyé de façon synchrone avant le lancement/reprise du stream pour adapter la résolution et le DPI de Windows sur l'écran actif, avec restauration automatique à la déconnexion.
 
-### 🎨 Identité visuelle & Logo anneau Orcraft
-- Nouveau logo **anneau ambré Orcraft** appliqué sur toutes les tailles d'icône d'application iPhone/iPad (`AppIcon` conforme App Store Connect) et sur le bouton circulaire flottant du Menu Rapide.
+### 🎨 Cartes PC modernes, Fonds d'écran & Spécifications matérielles
+- **Cartes PC 16:10 inspirées de Windows App** : fond d'écran arrondi, dégradé sombre, badge de statut en haut à gauche et **barre lumineuse verte** en dessous lorsque le PC est connecté.
+- **Fonds d'écran & nom personnalisables** : 6 fonds d'écran intégrés + **import depuis Photos** et **renommage du PC** via appui long sur une carte.
+- **Spécifications matérielles automatiques** (CPU / GPU dédié) reçues directement depuis **Orcraft Host** (`<OrcraftSpecs>`).
+- **Logo anneau Orcraft** : appliqué sur toutes les tailles d'icône d'application iPhone/iPad (`AppIcon` conforme App Store Connect) et sur le bouton circulaire flottant du Menu Rapide.
 
 ---
 

@@ -26,4 +26,13 @@
 - (id) initWithComputer:(TemporaryHost*)host andCallback:(id<HostCallback>)callback;
 - (id) initForAddWithCallback:(id<HostCallback>)callback;
 
++ (NSString *)displayNameForHost:(TemporaryHost *)host;
++ (void)setCustomName:(nullable NSString *)name forHostUuid:(NSString *)uuid;
++ (NSString *)specsForHost:(TemporaryHost *)host;
++ (NSString *)wallpaperKeyForHostUuid:(NSString *)uuid;
++ (UIImage *)wallpaperImageForHostUuid:(NSString *)uuid;
++ (void)setPresetWallpaper:(NSString *)presetName forHostUuid:(NSString *)uuid;
++ (BOOL)saveCustomWallpaperImage:(UIImage *)image forHostUuid:(NSString *)uuid;
++ (void)clearCustomizationForHostUuid:(NSString *)uuid;
+
 @end

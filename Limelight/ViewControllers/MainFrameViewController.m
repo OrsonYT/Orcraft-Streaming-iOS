@@ -54,6 +54,8 @@
     NSCache* _boxArtCache;
     bool _background;
     BOOL _largeAppTiles;
+    NSString* _pendingWallpaperHostUuid;
+    UIViewController* _wallpaperPickerVC;
 #if TARGET_OS_TV
     UITapGestureRecognizer* _menuRecognizer;
 #endif
@@ -527,7 +529,7 @@ static NSMutableSet* hostList;
             break;
     }
     
-    UIAlertController* longClickAlert = [UIAlertController alertControllerWithTitle:host.name message:message preferredStyle:UIAlertControllerStyleActionSheet];
+    UIAlertController* longClickAlert = [UIAlertController alertControllerWithTitle:[UIComputerView displayNameForHost:host] message:message preferredStyle:UIAlertControllerStyleActionSheet];
     if (host.state != StateOnline) {
         [longClickAlert addAction:[UIAlertAction actionWithTitle:@"Wake PC" style:UIAlertActionStyleDefault handler:^(UIAlertAction* action){
             UIAlertController* wolAlert = [UIAlertController alertControllerWithTitle:@"Wake-On-LAN" message:@"" preferredStyle:UIAlertControllerStyleAlert];
@@ -596,7 +598,14 @@ static NSMutableSet* hostList;
         }]];
     }
 #endif
+    [longClickAlert addAction:[UIAlertAction actionWithTitle:@"Renommer le PC" style:UIAlertActionStyleDefault handler:^(UIAlertAction* action) {
+        [self showRenameDialogForHost:host];
+    }]];
+    [longClickAlert addAction:[UIAlertAction actionWithTitle:@"Personnaliser le fond d'écran" style:UIAlertActionStyleDefault handler:^(UIAlertAction* action) {
+        [self showWallpaperPickerForHost:host];
+    }]];
     [longClickAlert addAction:[UIAlertAction actionWithTitle:@"Remove Host" style:UIAlertActionStyleDestructive handler:^(UIAlertAction* action) {
+        [UIComputerView clearCustomizationForHostUuid:host.uuid];
         [self->_discMan removeHostFromDiscovery:host];
         DataManager* dataMan = [[DataManager alloc] init];
         [dataMan removeHost:host];
@@ -614,6 +623,164 @@ static NSMutableSet* hostList;
     longClickAlert.popoverPresentationController.sourceRect = CGRectMake(view.bounds.size.width / 2.0, view.bounds.size.height / 2.0, 1.0, 1.0); // center of the view
     [[self activeViewController] presentViewController:longClickAlert animated:YES completion:nil];
 }
+
+- (void)showRenameDialogForHost:(TemporaryHost *)host {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Renommer le PC"
+                                                                   message:nil
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.text = [UIComputerView displayNameForHost:host];
+        textField.placeholder = host.name;
+        textField.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Enregistrer" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *newName = alert.textFields.firstObject.text;
+        [UIComputerView setCustomName:newName forHostUuid:host.uuid];
+        [self updateHosts];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Réinitialiser" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [UIComputerView setCustomName:nil forHostUuid:host.uuid];
+        [self updateHosts];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Annuler" style:UIAlertActionStyleCancel handler:nil]];
+    [[self activeViewController] presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)showWallpaperPickerForHost:(TemporaryHost *)host {
+    _pendingWallpaperHostUuid = host.uuid;
+
+    UIViewController *picker = [[UIViewController alloc] init];
+    picker.view.backgroundColor = [UIColor colorWithRed:0.09 green:0.10 blue:0.13 alpha:1.0];
+    picker.modalPresentationStyle = UIModalPresentationPageSheet;
+    _wallpaperPickerVC = picker;
+
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = @"Fond d'écran du PC";
+    titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
+    titleLabel.textColor = [UIColor whiteColor];
+    titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [picker.view addSubview:titleLabel];
+
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [closeBtn setTitle:@"Fermer" forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    [closeBtn addTarget:self action:@selector(orcraftCloseWallpaperPicker:) forControlEvents:UIControlEventTouchUpInside];
+    closeBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    [picker.view addSubview:closeBtn];
+
+    UIStackView *rowsStack = [[UIStackView alloc] init];
+    rowsStack.axis = UILayoutConstraintAxisVertical;
+    rowsStack.spacing = 12;
+    rowsStack.distribution = UIStackViewDistributionFillEqually;
+    rowsStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [picker.view addSubview:rowsStack];
+
+    NSString *currentKey = [UIComputerView wallpaperKeyForHostUuid:host.uuid];
+    for (int row = 0; row < 3; row++) {
+        UIStackView *rowStack = [[UIStackView alloc] init];
+        rowStack.axis = UILayoutConstraintAxisHorizontal;
+        rowStack.spacing = 12;
+        rowStack.distribution = UIStackViewDistributionFillEqually;
+        for (int col = 0; col < 2; col++) {
+            int idx = row * 2 + col + 1;
+            NSString *presetName = [NSString stringWithFormat:@"orcraft_wp_%d", idx];
+            UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
+            btn.tag = idx;
+            btn.layer.cornerRadius = 12;
+            btn.clipsToBounds = YES;
+            btn.imageView.contentMode = UIViewContentModeScaleAspectFill;
+            [btn setImage:[UIImage imageNamed:presetName] forState:UIControlStateNormal];
+            btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentFill;
+            btn.contentVerticalAlignment = UIControlContentVerticalAlignmentFill;
+            if ([currentKey isEqualToString:presetName]) {
+                btn.layer.borderWidth = 3.0;
+                btn.layer.borderColor = [UIColor colorWithRed:0.13 green:0.77 blue:0.37 alpha:1.0].CGColor;
+            } else {
+                btn.layer.borderWidth = 1.0;
+                btn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
+            }
+            [btn addTarget:self action:@selector(orcraftWallpaperPresetTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [rowStack addArrangedSubview:btn];
+        }
+        [rowsStack addArrangedSubview:rowStack];
+    }
+
+#if !TARGET_OS_TV
+    UIButton *importBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [importBtn setTitle:@"Importer depuis Photos..." forState:UIControlStateNormal];
+    [importBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    importBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    importBtn.backgroundColor = [UIColor colorWithRed:0.16 green:0.46 blue:0.98 alpha:1.0];
+    importBtn.layer.cornerRadius = 12;
+    importBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    [importBtn addTarget:self action:@selector(orcraftImportWallpaperTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [picker.view addSubview:importBtn];
+#endif
+
+    UILayoutGuide *safe = picker.view.safeAreaLayoutGuide;
+    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:@[
+        [titleLabel.topAnchor constraintEqualToAnchor:safe.topAnchor constant:20],
+        [titleLabel.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20],
+        [closeBtn.centerYAnchor constraintEqualToAnchor:titleLabel.centerYAnchor],
+        [closeBtn.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+        [rowsStack.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:20],
+        [rowsStack.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20],
+        [rowsStack.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+        [rowsStack.heightAnchor constraintEqualToConstant:340]
+    ]];
+#if !TARGET_OS_TV
+    [constraints addObjectsFromArray:@[
+        [importBtn.topAnchor constraintEqualToAnchor:rowsStack.bottomAnchor constant:20],
+        [importBtn.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:20],
+        [importBtn.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+        [importBtn.heightAnchor constraintEqualToConstant:48]
+    ]];
+#endif
+    [NSLayoutConstraint activateConstraints:constraints];
+
+    [[self activeViewController] presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)orcraftWallpaperPresetTapped:(UIButton *)sender {
+    NSString *presetName = [NSString stringWithFormat:@"orcraft_wp_%ld", (long)sender.tag];
+    if (_pendingWallpaperHostUuid.length > 0) {
+        [UIComputerView setPresetWallpaper:presetName forHostUuid:_pendingWallpaperHostUuid];
+        [self updateHosts];
+    }
+    [_wallpaperPickerVC dismissViewControllerAnimated:YES completion:nil];
+    _wallpaperPickerVC = nil;
+}
+
+- (void)orcraftCloseWallpaperPicker:(id)sender {
+    [_wallpaperPickerVC dismissViewControllerAnimated:YES completion:nil];
+    _wallpaperPickerVC = nil;
+}
+
+#if !TARGET_OS_TV
+- (void)orcraftImportWallpaperTapped:(id)sender {
+    UIViewController *hostVC = _wallpaperPickerVC ?: [self activeViewController];
+    UIImagePickerController *imgPicker = [[UIImagePickerController alloc] init];
+    imgPicker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+    imgPicker.delegate = self;
+    [hostVC presentViewController:imgPicker animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    UIImage *selected = info[UIImagePickerControllerOriginalImage];
+    if (selected != nil && _pendingWallpaperHostUuid.length > 0) {
+        [UIComputerView saveCustomWallpaperImage:selected forHostUuid:_pendingWallpaperHostUuid];
+        [self updateHosts];
+    }
+    [picker dismissViewControllerAnimated:YES completion:^{
+        [self->_wallpaperPickerVC dismissViewControllerAnimated:YES completion:nil];
+        self->_wallpaperPickerVC = nil;
+    }];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+#endif
 
 - (void) addHostClicked {
     Log(LOG_D, @"Clicked add host");
@@ -1385,9 +1552,9 @@ static NSMutableSet* hostList;
 
 - (CGFloat)hostPaddingForAddView:(UIComputerView *)addComp {
 #if TARGET_OS_TV
-    return 100.0;
+    return 60.0;
 #else
-    return addComp.frame.size.width / 2.0;
+    return 24.0;
 #endif
 }
 
