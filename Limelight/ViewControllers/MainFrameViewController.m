@@ -56,6 +56,7 @@
     BOOL _largeAppTiles;
     NSString* _pendingWallpaperHostUuid;
     UIViewController* _wallpaperPickerVC;
+    BOOL _animateAppCardsOnNextDisplay;
 #if TARGET_OS_TV
     UITapGestureRecognizer* _menuRecognizer;
 #endif
@@ -350,7 +351,13 @@ static NSMutableSet* hostList;
     
     [self.collectionView reloadData];
     [self.collectionView setContentOffset:CGPointMake(0, -self.collectionView.adjustedContentInset.top) animated:NO];
+    hostScrollView.alpha = 0.0;
+    hostScrollView.transform = CGAffineTransformMakeScale(1.05, 1.05);
     [self.view addSubview:hostScrollView];
+    [UIView animateWithDuration:0.24 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        self->hostScrollView.alpha = 1.0;
+        self->hostScrollView.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 - (void) receivedAssetForApp:(TemporaryApp*)app {
@@ -1674,7 +1681,26 @@ static NSMutableSet* hostList;
         _sortedAppList = visibleAppList;
     }
     
-    [hostScrollView removeFromSuperview];
+    BOOL transitioningFromHosts = (hostScrollView.superview != nil);
+    if (transitioningFromHosts) {
+        _animateAppCardsOnNextDisplay = YES;
+        UIScrollView *closingScroll = hostScrollView;
+        [UIView animateWithDuration:0.20 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            closingScroll.alpha = 0.0;
+            closingScroll.transform = CGAffineTransformMakeScale(1.06, 1.06);
+        } completion:^(BOOL finished) {
+            if (self->_selectedHost != nil) {
+                [closingScroll removeFromSuperview];
+            }
+            closingScroll.alpha = 1.0;
+            closingScroll.transform = CGAffineTransformIdentity;
+        }];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_animateAppCardsOnNextDisplay = NO;
+        });
+    } else {
+        [hostScrollView removeFromSuperview];
+    }
 #if !TARGET_OS_TV
     if ([self.collectionView.collectionViewLayout isKindOfClass:[UICollectionViewFlowLayout class]]) {
         UICollectionViewFlowLayout *flow = (UICollectionViewFlowLayout *)self.collectionView.collectionViewLayout;
@@ -1688,6 +1714,24 @@ static NSMutableSet* hostList;
     }
 #endif
     [self.collectionView reloadData];
+}
+
+- (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (!_animateAppCardsOnNextDisplay) {
+        return;
+    }
+    cell.alpha = 0.0;
+    cell.transform = CGAffineTransformTranslate(CGAffineTransformMakeScale(0.88, 0.88), 0, 26.0);
+    NSTimeInterval delay = 0.08 + MIN(indexPath.row, 8) * 0.055;
+    [UIView animateWithDuration:0.36
+                          delay:delay
+         usingSpringWithDamping:0.84
+          initialSpringVelocity:0.35
+                        options:UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        cell.alpha = 1.0;
+        cell.transform = CGAffineTransformIdentity;
+    } completion:nil];
 }
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
