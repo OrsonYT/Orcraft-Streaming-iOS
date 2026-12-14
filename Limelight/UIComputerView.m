@@ -148,7 +148,8 @@ static const float REFRESH_CYCLE = 2.0f;
 - (void)setupCardLayoutForAdd:(BOOL)isAdd {
     _isAddCard = isAdd;
     CGSize cardSize = [self cardSizeForAdd:isAdd];
-    CGFloat barArea = isAdd ? 0.0 : 16.0;
+    // Use the same bottom bar reservation on both cards so their top and bottom edges align 100% flush
+    CGFloat barArea = 16.0;
     self.frame = CGRectMake(0, 0, cardSize.width, cardSize.height + barArea);
     self.bounds = CGRectMake(0, 0, cardSize.width, cardSize.height + barArea);
 
