@@ -29,6 +29,7 @@
 - (NSURLRequest*) newQuitAppRequest;
 - (NSURLRequest*) newTouchKeyboardRequest:(BOOL)enabled;
 - (NSURLRequest*) newDisplaySettingsRequestWithWidth:(int)width height:(int)height scale:(int)scalePercent;
+- (NSURLRequest*) newLiveBitrateRequestWithBitrateKbps:(int)bitrateKbps;
 - (NSURLRequest*) newGetClipboardRequest;
 - (NSURLRequest*) newSetClipboardRequestWithText:(NSString*)text;
 - (NSURLRequest*) newAppAssetRequestWithAppId:(NSString*)appId;

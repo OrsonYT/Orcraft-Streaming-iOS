@@ -11,6 +11,7 @@
 @implementation QuickMenuOverlayView {
     TemporarySettings *_settings;
     UIButton *_topPillButton;
+    UIView *_poorConnectionIsland;
     UIView *_backdropView;
     UISegmentedControl *_touchModeSegment;
     UIView *_bottomBar;
@@ -21,8 +22,18 @@
     UIView *_statsStatusDot;
     UILabel *_statsBodyLabel;
     NSTimer *_statsTimer;
+    NSTimer *_adaptiveTimer;
+    NSTimer *_bitrateDebounceTimer;
     UILabel *_bitrateValueLabel;
+    UILabel *_bitrateHintLabel;
     UISlider *_bitrateSlider;
+    BOOL _isPoorConnection;
+    BOOL _adaptiveBitrateEnabled;
+    NSInteger _liveBitrateKbps;
+    NSInteger _pendingLiveBitrateKbps;
+    NSInteger _adaptiveGoodTicks;
+    NSInteger _adaptiveCooldownTicks;
+    double _baselineRttMs;
     UIView *_restartOverlay;
     UIImageView *_restartSpinnerIcon;
 }
@@ -69,6 +80,68 @@
         [_topPillButton.widthAnchor constraintEqualToConstant:38],
         [_topPillButton.heightAnchor constraintEqualToConstant:38],
     ]];
+
+    // 1b. Dynamic Island poor-connection pill at top-center
+    _poorConnectionIsland = [[UIView alloc] init];
+    _poorConnectionIsland.translatesAutoresizingMaskIntoConstraints = NO;
+    _poorConnectionIsland.backgroundColor = [UIColor colorWithRed:0.02 green:0.024 blue:0.03 alpha:0.95];
+    _poorConnectionIsland.layer.cornerRadius = 18;
+    _poorConnectionIsland.layer.borderWidth = 1.0;
+    _poorConnectionIsland.layer.borderColor = [UIColor colorWithRed:0.94 green:0.27 blue:0.27 alpha:0.55].CGColor;
+    _poorConnectionIsland.hidden = YES;
+    _poorConnectionIsland.alpha = 0.0;
+    UITapGestureRecognizer *islandTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(showMenu)];
+    [_poorConnectionIsland addGestureRecognizer:islandTap];
+
+    UIStackView *islandRow = [[UIStackView alloc] init];
+    islandRow.translatesAutoresizingMaskIntoConstraints = NO;
+    islandRow.axis = UILayoutConstraintAxisHorizontal;
+    islandRow.alignment = UIStackViewAlignmentCenter;
+    islandRow.spacing = 8;
+
+    UIImageSymbolConfiguration *symCfg = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
+    UIImage *perfImg = [UIImage systemImageNamed:@"gauge.with.dots.needle.33percent" withConfiguration:symCfg];
+    if (perfImg == nil) {
+        perfImg = [UIImage systemImageNamed:@"speedometer" withConfiguration:symCfg];
+    }
+    UIImageView *perfIcon = [[UIImageView alloc] initWithImage:perfImg];
+    perfIcon.tintColor = [UIColor colorWithRed:0.94 green:0.27 blue:0.27 alpha:1.0];
+    perfIcon.contentMode = UIViewContentModeScaleAspectFit;
+
+    UILabel *poorLabel = [[UILabel alloc] init];
+    poorLabel.text = @"Mauvaise connexion";
+    poorLabel.textColor = [UIColor whiteColor];
+    poorLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+
+    UIView *redDot = [[UIView alloc] init];
+    redDot.translatesAutoresizingMaskIntoConstraints = NO;
+    redDot.backgroundColor = [UIColor colorWithRed:0.94 green:0.27 blue:0.27 alpha:1.0];
+    redDot.layer.cornerRadius = 3.5;
+    [NSLayoutConstraint activateConstraints:@[
+        [redDot.widthAnchor constraintEqualToConstant:7],
+        [redDot.heightAnchor constraintEqualToConstant:7],
+    ]];
+
+    [islandRow addArrangedSubview:perfIcon];
+    [islandRow addArrangedSubview:poorLabel];
+    [islandRow addArrangedSubview:redDot];
+    [_poorConnectionIsland addSubview:islandRow];
+    [self addSubview:_poorConnectionIsland];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [islandRow.topAnchor constraintEqualToAnchor:_poorConnectionIsland.topAnchor constant:8],
+        [islandRow.bottomAnchor constraintEqualToAnchor:_poorConnectionIsland.bottomAnchor constant:-8],
+        [islandRow.leadingAnchor constraintEqualToAnchor:_poorConnectionIsland.leadingAnchor constant:14],
+        [islandRow.trailingAnchor constraintEqualToAnchor:_poorConnectionIsland.trailingAnchor constant:-14],
+        [_poorConnectionIsland.topAnchor constraintEqualToAnchor:_topPillButton.bottomAnchor constant:6],
+        [_poorConnectionIsland.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+    ]];
+
+    _adaptiveBitrateEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"orcraft_adaptive_bitrate"];
+    _liveBitrateKbps = [_settings.bitrate integerValue];
+    if (_adaptiveBitrateEnabled) {
+        [self startAdaptiveTimer];
+    }
 
     // 2. Full-screen backdrop (hidden initially)
     _backdropView = [[UIView alloc] init];
@@ -343,12 +416,31 @@
     [_bitrateSlider addTarget:self action:@selector(onBitrateSliderChanged:) forControlEvents:UIControlEventValueChanged];
     [stack addArrangedSubview:_bitrateSlider];
 
-    UILabel *hint = [[UILabel alloc] init];
-    hint.text = @"Redémarrez le streaming pour appliquer le nouveau bitrate.";
-    hint.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
-    hint.font = [UIFont systemFontOfSize:11];
-    hint.numberOfLines = 0;
-    [stack addArrangedSubview:hint];
+    _bitrateHintLabel = [[UILabel alloc] init];
+    _bitrateHintLabel.text = @"Appliqué en direct sans redémarrer le stream.";
+    _bitrateHintLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+    _bitrateHintLabel.font = [UIFont systemFontOfSize:11];
+    _bitrateHintLabel.numberOfLines = 0;
+    [stack addArrangedSubview:_bitrateHintLabel];
+
+    UIStackView *adaptiveRow = [[UIStackView alloc] init];
+    adaptiveRow.axis = UILayoutConstraintAxisHorizontal;
+    adaptiveRow.alignment = UIStackViewAlignmentCenter;
+    adaptiveRow.spacing = 8;
+
+    UILabel *adaptiveLabel = [[UILabel alloc] init];
+    adaptiveLabel.text = @"Bitrate adaptatif (auto réseau)";
+    adaptiveLabel.textColor = [UIColor whiteColor];
+    adaptiveLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    adaptiveLabel.numberOfLines = 2;
+
+    UISwitch *adaptiveSwitch = [[UISwitch alloc] init];
+    adaptiveSwitch.on = [[NSUserDefaults standardUserDefaults] boolForKey:@"orcraft_adaptive_bitrate"];
+    [adaptiveSwitch addTarget:self action:@selector(onAdaptiveBitrateToggled:) forControlEvents:UIControlEventValueChanged];
+
+    [adaptiveRow addArrangedSubview:adaptiveLabel];
+    [adaptiveRow addArrangedSubview:adaptiveSwitch];
+    [stack addArrangedSubview:adaptiveRow];
 
     [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"windowsTouchKeyboard": @YES}];
     UIStackView *kbRow = [[UIStackView alloc] init];
@@ -685,11 +777,129 @@
     [self hideMenu];
 }
 
+- (void)dealloc {
+    [_statsTimer invalidate];
+    [_adaptiveTimer invalidate];
+    [_bitrateDebounceTimer invalidate];
+}
+
+- (void)setPoorConnection:(BOOL)poor {
+    _isPoorConnection = poor;
+    if (poor) {
+        if (_poorConnectionIsland.hidden) {
+            _poorConnectionIsland.hidden = NO;
+            _poorConnectionIsland.alpha = 0.0;
+            [UIView animateWithDuration:0.22 animations:^{
+                self->_poorConnectionIsland.alpha = 1.0;
+            }];
+        }
+    } else {
+        if (!_poorConnectionIsland.hidden) {
+            [UIView animateWithDuration:0.22 animations:^{
+                self->_poorConnectionIsland.alpha = 0.0;
+            } completion:^(BOOL finished) {
+                if (!self->_isPoorConnection) {
+                    self->_poorConnectionIsland.hidden = YES;
+                }
+            }];
+        }
+    }
+}
+
+- (void)updateBitrateHintText {
+    if (_bitrateHintLabel == nil) return;
+    NSInteger targetKbps = [_settings.bitrate integerValue];
+    if (_adaptiveBitrateEnabled && _liveBitrateKbps > 0 && _liveBitrateKbps != targetKbps) {
+        _bitrateHintLabel.text = [NSString stringWithFormat:@"Appliqué en direct • Bitrate actif : %.1f Mbps", _liveBitrateKbps / 1000.0f];
+        _bitrateHintLabel.textColor = [UIColor colorWithRed:0.98 green:0.75 blue:0.14 alpha:1.0];
+    } else {
+        _bitrateHintLabel.text = @"Appliqué en direct sans redémarrer le stream.";
+        _bitrateHintLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+    }
+}
+
+- (void)startAdaptiveTimer {
+    [_adaptiveTimer invalidate];
+    _adaptiveTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(runAdaptiveBitrateTick) userInfo:nil repeats:YES];
+}
+
+- (void)runAdaptiveBitrateTick {
+    if (!_adaptiveBitrateEnabled) return;
+    NSInteger targetKbps = [_settings.bitrate integerValue];
+    if (_liveBitrateKbps <= 0) _liveBitrateKbps = targetKbps;
+    if (_adaptiveCooldownTicks > 0) _adaptiveCooldownTicks--;
+
+    uint32_t rtt = 0, variance = 0;
+    BOOL hasRtt = LiGetEstimatedRttInfo(&rtt, &variance);
+    if (hasRtt && rtt > 0) {
+        if (_baselineRttMs <= 0.0) {
+            _baselineRttMs = (double)rtt;
+        } else if (!_isPoorConnection && variance < 15) {
+            _baselineRttMs = _baselineRttMs * 0.92 + (double)rtt * 0.08;
+        }
+    }
+
+    NSInteger minKbps = MAX(2000, targetKbps / 5);
+    BOOL rttSpike = (hasRtt && _baselineRttMs > 0.0 && (double)rtt > _baselineRttMs + 45.0 && variance > 12);
+    BOOL degraded = _isPoorConnection || rttSpike;
+
+    if (degraded) {
+        _adaptiveGoodTicks = 0;
+        if (_adaptiveCooldownTicks == 0 && _liveBitrateKbps > minKbps) {
+            NSInteger nextKbps = MAX(minKbps, ((NSInteger)(_liveBitrateKbps * 0.80f) / 500) * 500);
+            if (nextKbps != _liveBitrateKbps) {
+                _liveBitrateKbps = nextKbps;
+                _adaptiveCooldownTicks = 2;
+                [self.delegate quickMenuDidApplyLiveBitrate:_liveBitrateKbps];
+                [self updateBitrateHintText];
+            }
+        }
+    } else {
+        _adaptiveGoodTicks++;
+        if (_adaptiveGoodTicks >= 6 && _adaptiveCooldownTicks == 0 && _liveBitrateKbps < targetKbps) {
+            NSInteger nextKbps = MIN(targetKbps, MAX(_liveBitrateKbps + 1000, ((NSInteger)(_liveBitrateKbps * 1.12f) / 500) * 500));
+            if (nextKbps != _liveBitrateKbps) {
+                _liveBitrateKbps = nextKbps;
+                _adaptiveCooldownTicks = 3;
+                [self.delegate quickMenuDidApplyLiveBitrate:_liveBitrateKbps];
+                [self updateBitrateHintText];
+            }
+        }
+    }
+}
+
+- (void)onAdaptiveBitrateToggled:(UISwitch *)sender {
+    _adaptiveBitrateEnabled = sender.isOn;
+    [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:@"orcraft_adaptive_bitrate"];
+    _adaptiveGoodTicks = 0;
+    _adaptiveCooldownTicks = 0;
+    [_adaptiveTimer invalidate];
+    _adaptiveTimer = nil;
+    _liveBitrateKbps = [_settings.bitrate integerValue];
+    if (_adaptiveBitrateEnabled) {
+        [self startAdaptiveTimer];
+    } else {
+        [self.delegate quickMenuDidApplyLiveBitrate:_liveBitrateKbps];
+    }
+    [self updateBitrateHintText];
+}
+
 - (void)onBitrateSliderChanged:(UISlider *)slider {
     NSInteger kbps = ((NSInteger)(slider.value / 1000.0f)) * 1000;
     _bitrateValueLabel.text = [NSString stringWithFormat:@"%.1f Mbps", kbps / 1000.0f];
     _settings.bitrate = @(kbps);
+    _liveBitrateKbps = kbps;
+    _pendingLiveBitrateKbps = kbps;
     [self.delegate quickMenuDidChangeBitrate:kbps];
+    [_bitrateDebounceTimer invalidate];
+    _bitrateDebounceTimer = [NSTimer scheduledTimerWithTimeInterval:0.15 target:self selector:@selector(flushPendingLiveBitrate) userInfo:nil repeats:NO];
+    [self updateBitrateHintText];
+}
+
+- (void)flushPendingLiveBitrate {
+    if (_pendingLiveBitrateKbps >= 500) {
+        [self.delegate quickMenuDidApplyLiveBitrate:_pendingLiveBitrateKbps];
+    }
 }
 
 - (void)onWindowsTouchKeyboardToggled:(UISwitch *)sender {

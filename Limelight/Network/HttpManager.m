@@ -401,6 +401,16 @@
     return [self createRequestFromString:urlString timeout:5];
 }
 
+- (NSURLRequest*) newLiveBitrateRequestWithBitrateKbps:(int)bitrateKbps {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+
+    NSString* urlString = [NSString stringWithFormat:@"%@/orcraft/bitrate?uniqueid=%@&bitrate=%d",
+                           _baseHTTPSURL, _uniqueId, bitrateKbps];
+    return [self createRequestFromString:urlString timeout:2];
+}
+
 - (NSURLRequest*) newGetClipboardRequest {
     if (![self ensureHttpsUrlPopulated:NO]) {
         return nil;

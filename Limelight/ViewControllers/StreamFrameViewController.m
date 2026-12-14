@@ -647,14 +647,19 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     dispatch_async(dispatch_get_main_queue(), ^{
         switch (status) {
             case CONN_STATUS_OKAY:
+                if (self->_quickMenuOverlay != nil) {
+                    [self->_quickMenuOverlay setPoorConnection:NO];
+                }
                 [self updateOverlayText:nil];
                 break;
                 
             case CONN_STATUS_POOR:
-                if (self->_streamConfig.bitRate > 5000) {
+                if (self->_quickMenuOverlay != nil) {
+                    [self->_quickMenuOverlay setPoorConnection:YES];
+                    [self updateOverlayText:nil];
+                } else if (self->_streamConfig.bitRate > 5000) {
                     [self updateOverlayText:@"Slow connection to PC\nReduce your bitrate"];
-                }
-                else {
+                } else {
                     [self updateOverlayText:@"Poor connection to PC"];
                 }
                 break;
@@ -933,6 +938,23 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 
 - (BOOL)quickMenuIsVirtualControllerVisible {
     return [_streamView getCurrentOscState] != OnScreenControlsLevelOff;
+}
+
+- (void)quickMenuDidApplyLiveBitrate:(NSInteger)bitrateKbps {
+    if (self.streamConfig.host == nil || bitrateKbps < 500) {
+        return;
+    }
+    NSString *hostAddr = self.streamConfig.host;
+    unsigned short httpsPort = self.streamConfig.httpsPort;
+    NSData *serverCert = self.streamConfig.serverCert;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        HttpManager *hMan = [[HttpManager alloc] initWithAddress:hostAddr httpsPort:httpsPort serverCert:serverCert];
+        NSURLRequest *req = [hMan newLiveBitrateRequestWithBitrateKbps:(int)bitrateKbps];
+        if (req != nil) {
+            HttpResponse *resp = [[HttpResponse alloc] init];
+            [hMan executeRequestSynchronously:[HttpRequest requestForResponse:resp withUrlRequest:req]];
+        }
+    });
 }
 
 - (void)quickMenuDidChangeBitrate:(NSInteger)bitrateKbps {

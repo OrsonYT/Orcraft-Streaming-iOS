@@ -18,6 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)quickMenuDidToggleVirtualController;
 - (BOOL)quickMenuIsVirtualControllerVisible;
 - (void)quickMenuDidChangeBitrate:(NSInteger)bitrateKbps;
+- (void)quickMenuDidApplyLiveBitrate:(NSInteger)bitrateKbps;
 - (void)quickMenuDidToggleWindowsTouchKeyboard:(BOOL)enabled;
 - (void)quickMenuDidChangeWindowsDisplayScale:(NSInteger)scalePercent;
 - (void)quickMenuSyncClipboardToHost;
@@ -31,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithSettings:(TemporarySettings *)settings delegate:(id<QuickMenuOverlayDelegate>)delegate;
 - (void)showMenu;
 - (void)hideMenu;
+- (void)setPoorConnection:(BOOL)poor;
 - (void)showRestartingOverlayWithSnapshot:(nullable UIView *)snapshot;
 - (void)showConnectingOverlayWithText:(NSString *)text;
 - (void)hideRestartingOverlay;
