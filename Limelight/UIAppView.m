@@ -68,11 +68,11 @@ static UIImage* noImage;
     // but we want it unrasterized for tvOS where it must be scaled.
     self.layer.shouldRasterize = YES;
     self.layer.rasterizationScale = [UIScreen mainScreen].scale;
-    self.layer.cornerRadius = 12.0;
+    self.layer.cornerRadius = 16.0;
     self.layer.cornerCurve = kCACornerCurveContinuous;
     self.clipsToBounds = YES;
     self.layer.borderWidth = 1.0;
-    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.focusEffect = [UIFocusHaloEffect effectWithRoundedRect:self.bounds
                                                   cornerRadius:self.layer.cornerRadius
                                                          curve:kCACornerCurveContinuous];
@@ -204,10 +204,16 @@ static UIImage* noImage;
 }
 
 - (void) buttonSelected:(id)sender {
-    _appImage.layer.opacity = 0.5f;
+    [UIView animateWithDuration:0.12 animations:^{
+        self->_appImage.layer.opacity = 0.7f;
+        self.superview.transform = CGAffineTransformMakeScale(0.96, 0.96);
+    }];
 }
 - (void) buttonDeselected:(id)sender {
-    _appImage.layer.opacity = 1.0f;
+    [UIView animateWithDuration:0.16 animations:^{
+        self->_appImage.layer.opacity = 1.0f;
+        self.superview.transform = CGAffineTransformIdentity;
+    }];
 }
 
 - (void) positionSubviews {
@@ -245,10 +251,11 @@ static UIImage* noImage;
     }
     
 #if !TARGET_OS_TV
-    // Show no shadow for hidden apps. Because we adjust the opacity of the
-    // cells for hidden apps, it makes them look bad when the shadow draws
-    // through the app tile.
-    self.superview.layer.shadowOpacity = _app.hidden ? 0.0f : 0.45f;
+    // Soft floating shadow underneath the rounded card
+    self.superview.layer.shadowColor = [UIColor blackColor].CGColor;
+    self.superview.layer.shadowOffset = CGSizeMake(0, 8);
+    self.superview.layer.shadowRadius = 14.0;
+    self.superview.layer.shadowOpacity = _app.hidden ? 0.0f : 0.55f;
 #endif
     
     // Update opacity if neccessary

@@ -1201,13 +1201,43 @@ static NSMutableSet* hostList;
         self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular;
 }
 
-- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
-    CGSize itemSize = ((UICollectionViewFlowLayout*)collectionViewLayout).itemSize;
-    if ([self shouldUseLargeAppTiles] && itemSize.width < 150) {
-        // Same size as the iPad storyboard's tiles and our app views
-        return CGSizeMake(150, 200);
+- (CGSize)orcraftAppCardSize {
+    CGFloat baseH = [self shouldUseLargeAppTiles] ? 302.0 : 230.0;
+    CGFloat safeH = self.view.safeAreaLayoutGuide.layoutFrame.size.height;
+    if (safeH <= 0) {
+        safeH = self.view.bounds.size.height - self.view.safeAreaInsets.top - self.view.safeAreaInsets.bottom;
     }
-    return itemSize;
+    CGFloat maxH = MAX(150.0, safeH - 28.0);
+    CGFloat h = MIN(baseH, maxH);
+    CGFloat w = round(h * 0.75);
+    return CGSizeMake(w, h);
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
+    return [self orcraftAppCardSize];
+}
+
+- (UIEdgeInsets)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout insetForSectionAtIndex:(NSInteger)section {
+    NSInteger count = _sortedAppList.count;
+    CGSize itemSize = [self orcraftAppCardSize];
+    CGFloat spacing = 22.0;
+
+    CGRect safeRect = self.view.safeAreaLayoutGuide.layoutFrame;
+    CGFloat availW = safeRect.size.width > 0 ? safeRect.size.width : self.view.bounds.size.width;
+    CGFloat availH = safeRect.size.height > 0 ? safeRect.size.height : (self.view.bounds.size.height - self.view.safeAreaInsets.top - self.view.safeAreaInsets.bottom);
+
+    CGFloat totalW = count > 0 ? (count * itemSize.width + (count - 1) * spacing) : 0;
+    CGFloat hInset = MAX(24.0, (availW - totalW) / 2.0);
+    CGFloat vInset = MAX(12.0, (availH - itemSize.height) / 2.0);
+    return UIEdgeInsetsMake(vInset, hInset, vInset, hInset);
+}
+
+- (CGFloat)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout minimumLineSpacingForSectionAtIndex:(NSInteger)section {
+    return 22.0;
+}
+
+- (CGFloat)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)collectionViewLayout minimumInteritemSpacingForSectionAtIndex:(NSInteger)section {
+    return 22.0;
 }
 #endif
 
@@ -1645,6 +1675,18 @@ static NSMutableSet* hostList;
     }
     
     [hostScrollView removeFromSuperview];
+#if !TARGET_OS_TV
+    if ([self.collectionView.collectionViewLayout isKindOfClass:[UICollectionViewFlowLayout class]]) {
+        UICollectionViewFlowLayout *flow = (UICollectionViewFlowLayout *)self.collectionView.collectionViewLayout;
+        if (flow.scrollDirection != UICollectionViewScrollDirectionHorizontal) {
+            flow.scrollDirection = UICollectionViewScrollDirectionHorizontal;
+        }
+        self.collectionView.showsHorizontalScrollIndicator = NO;
+        self.collectionView.alwaysBounceHorizontal = YES;
+        self.collectionView.alwaysBounceVertical = NO;
+        [flow invalidateLayout];
+    }
+#endif
     [self.collectionView reloadData];
 }
 
