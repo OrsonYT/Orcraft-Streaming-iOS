@@ -205,25 +205,6 @@
         [_statsCard.widthAnchor constraintEqualToConstant:195],
     ]];
 
-    // Sub-panels
-    _shortcutsPanel = [self buildShortcutsPanel];
-    [_backdropView addSubview:_shortcutsPanel];
-
-    _settingsPanel = [self buildSettingsPanel];
-    [_backdropView addSubview:_settingsPanel];
-
-    NSLayoutConstraint *settingsIdealW = [_settingsPanel.widthAnchor constraintEqualToConstant:320];
-    settingsIdealW.priority = UILayoutPriorityDefaultHigh;
-    [NSLayoutConstraint activateConstraints:@[
-        [_shortcutsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
-        [_shortcutsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
-        [_shortcutsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
-        [_settingsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
-        [_settingsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor],
-        settingsIdealW,
-        [_settingsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
-    ]];
-
     // Bottom action bar
     _bottomBar = [[UIView alloc] init];
     _bottomBar.translatesAutoresizingMaskIntoConstraints = NO;
@@ -237,7 +218,7 @@
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisHorizontal;
     stack.distribution = UIStackViewDistributionFillEqually;
-    stack.spacing = 6;
+    stack.spacing = 4;
     [_bottomBar addSubview:stack];
 
     [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"house.fill" title:@"Home" action:@selector(onQuit)]];
@@ -248,15 +229,44 @@
     [stack addArrangedSubview:[self makeBarButtonWithSymbol:@"gamecontroller.fill" title:@"Controller" action:@selector(onVirtualController)]];
 
     [NSLayoutConstraint activateConstraints:@[
-        [_bottomBar.bottomAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.bottomAnchor constant:-16],
+        [_bottomBar.bottomAnchor constraintEqualToAnchor:_backdropView.safeAreaLayoutGuide.bottomAnchor constant:-10],
         [_bottomBar.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
-        [_bottomBar.heightAnchor constraintEqualToConstant:66],
-        [_bottomBar.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
+        [_bottomBar.heightAnchor constraintEqualToConstant:62],
+        [_bottomBar.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-16],
 
-        [stack.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:6],
-        [stack.bottomAnchor constraintEqualToAnchor:_bottomBar.bottomAnchor constant:-6],
-        [stack.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:10],
-        [stack.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-10],
+        [stack.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:5],
+        [stack.bottomAnchor constraintEqualToAnchor:_bottomBar.bottomAnchor constant:-5],
+        [stack.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:8],
+        [stack.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-8],
+    ]];
+
+    // Sub-panels (constrained cleanly between top close button and bottom bar so they never overlap)
+    _shortcutsPanel = [self buildShortcutsPanel];
+    [_backdropView addSubview:_shortcutsPanel];
+
+    _settingsPanel = [self buildSettingsPanel];
+    [_backdropView addSubview:_settingsPanel];
+
+    NSLayoutConstraint *settingsIdealW = [_settingsPanel.widthAnchor constraintEqualToConstant:340];
+    settingsIdealW.priority = UILayoutPriorityDefaultHigh;
+    NSLayoutConstraint *settingsCenterY = [_settingsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor constant:-18];
+    settingsCenterY.priority = UILayoutPriorityDefaultLow;
+    NSLayoutConstraint *shortcutsCenterY = [_shortcutsPanel.centerYAnchor constraintEqualToAnchor:_backdropView.centerYAnchor constant:-18];
+    shortcutsCenterY.priority = UILayoutPriorityDefaultLow;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_shortcutsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        shortcutsCenterY,
+        [_shortcutsPanel.topAnchor constraintGreaterThanOrEqualToAnchor:closeBtn.bottomAnchor constant:8],
+        [_shortcutsPanel.bottomAnchor constraintLessThanOrEqualToAnchor:_bottomBar.topAnchor constant:-10],
+        [_shortcutsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
+
+        [_settingsPanel.centerXAnchor constraintEqualToAnchor:_backdropView.centerXAnchor],
+        settingsCenterY,
+        [_settingsPanel.topAnchor constraintGreaterThanOrEqualToAnchor:closeBtn.bottomAnchor constant:8],
+        [_settingsPanel.bottomAnchor constraintLessThanOrEqualToAnchor:_bottomBar.topAnchor constant:-10],
+        settingsIdealW,
+        [_settingsPanel.widthAnchor constraintLessThanOrEqualToAnchor:_backdropView.safeAreaLayoutGuide.widthAnchor constant:-24],
     ]];
 }
 
@@ -267,6 +277,7 @@
     cfg.image = [UIImage systemImageNamed:symbolName withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium]];
     cfg.imagePlacement = NSDirectionalRectEdgeTop;
     cfg.imagePadding = 4;
+    cfg.contentInsets = NSDirectionalEdgeInsetsMake(4, 4, 4, 4);
     cfg.baseForegroundColor = [UIColor whiteColor];
     NSMutableAttributedString *attrTitle = [[NSMutableAttributedString alloc] initWithString:title attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:10 weight:UIFontWeightMedium],
@@ -275,7 +286,9 @@
     cfg.attributedTitle = attrTitle;
     btn.configuration = cfg;
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    [btn.widthAnchor constraintGreaterThanOrEqualToConstant:64].active = YES;
+    NSLayoutConstraint *minW = [btn.widthAnchor constraintGreaterThanOrEqualToConstant:54];
+    minW.priority = UILayoutPriorityDefaultHigh;
+    minW.active = YES;
     return btn;
 }
 
@@ -391,11 +404,17 @@
     panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
     panel.hidden = YES;
 
+    UIScrollView *scroll = [[UIScrollView alloc] init];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.showsVerticalScrollIndicator = YES;
+    scroll.alwaysBounceVertical = NO;
+    [panel addSubview:scroll];
+
     UIStackView *stack = [[UIStackView alloc] init];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 8;
-    [panel addSubview:stack];
+    stack.spacing = 7;
+    [scroll addSubview:stack];
 
     UILabel *title = [[UILabel alloc] init];
     title.text = @"Network & Bitrate";
@@ -504,11 +523,20 @@
     [scaleRow addArrangedSubview:scaleBtn];
     [stack addArrangedSubview:scaleRow];
 
+    NSLayoutConstraint *scrollIdealH = [scroll.heightAnchor constraintEqualToAnchor:stack.heightAnchor constant:24];
+    scrollIdealH.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:panel.topAnchor constant:14],
-        [stack.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-14],
-        [stack.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:16],
-        [stack.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-16],
+        [scroll.topAnchor constraintEqualToAnchor:panel.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+        scrollIdealH,
+
+        [stack.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:12],
+        [stack.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-12],
+        [stack.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-16],
+        [stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-32],
     ]];
     return panel;
 }

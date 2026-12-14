@@ -165,11 +165,13 @@ static NSMutableSet* hostList;
 }
 
 - (CGRect)hostScrollViewFrame {
-    // With a translucent navigation bar, the collection view extends full-screen
-    // and its top adjustedContentInset places content y=0 right below the bar.
-    UIEdgeInsets safeAreaInsets = self.view.safeAreaInsets;
-    CGFloat height = MAX(0, self.view.bounds.size.height - safeAreaInsets.top - safeAreaInsets.bottom);
-    return CGRectMake(0, 0, self.view.bounds.size.width, height);
+    CGRect safeRect = self.view.safeAreaLayoutGuide.layoutFrame;
+    if (safeRect.size.height <= 0) {
+        UIEdgeInsets safeAreaInsets = self.view.safeAreaInsets;
+        CGFloat height = MAX(0, self.view.bounds.size.height - safeAreaInsets.top - safeAreaInsets.bottom);
+        return CGRectMake(0, safeAreaInsets.top, self.view.bounds.size.width, height);
+    }
+    return CGRectMake(0, safeRect.origin.y, self.view.bounds.size.width, safeRect.size.height);
 }
 
 - (void)updateTitle {
