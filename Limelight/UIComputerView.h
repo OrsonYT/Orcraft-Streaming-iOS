@@ -34,8 +34,5 @@
 + (void)setPresetWallpaper:(NSString *)presetName forHostUuid:(NSString *)uuid;
 + (BOOL)saveCustomWallpaperImage:(UIImage *)image forHostUuid:(NSString *)uuid;
 + (void)clearCustomizationForHostUuid:(NSString *)uuid;
-+ (BOOL)isDesktopAppName:(NSString *)name;
-+ (BOOL)isAppPinned:(NSString *)appId forHostUuid:(NSString *)uuid;
-+ (void)setAppPinned:(BOOL)pinned appId:(NSString *)appId forHostUuid:(NSString *)uuid;
 
 @end

@@ -123,42 +123,12 @@ static const float REFRESH_CYCLE = 2.0f;
     return YES;
 }
 
-+ (BOOL)isDesktopAppName:(NSString *)name {
-    if (name.length == 0) return NO;
-    NSString *lower = [[name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
-    return [lower isEqualToString:@"desktop"] ||
-           [lower isEqualToString:@"bureau"] ||
-           [lower isEqualToString:@"bureau windows"] ||
-           [lower isEqualToString:@"mstsc.exe"];
-}
-
-+ (BOOL)isAppPinned:(NSString *)appId forHostUuid:(NSString *)uuid {
-    if (appId.length == 0 || uuid.length == 0) return NO;
-    NSArray<NSString *> *list = [[NSUserDefaults standardUserDefaults] stringArrayForKey:[@"orcraft_pinned_apps_" stringByAppendingString:uuid]];
-    return [list containsObject:appId];
-}
-
-+ (void)setAppPinned:(BOOL)pinned appId:(NSString *)appId forHostUuid:(NSString *)uuid {
-    if (appId.length == 0 || uuid.length == 0) return;
-    NSString *key = [@"orcraft_pinned_apps_" stringByAppendingString:uuid];
-    NSMutableArray<NSString *> *list = [NSMutableArray arrayWithArray:[[NSUserDefaults standardUserDefaults] stringArrayForKey:key] ?: @[]];
-    if (pinned) {
-        if (![list containsObject:appId]) {
-            [list addObject:appId];
-        }
-    } else {
-        [list removeObject:appId];
-    }
-    [[NSUserDefaults standardUserDefaults] setObject:list forKey:key];
-}
-
 + (void)clearCustomizationForHostUuid:(NSString *)uuid {
     if (uuid.length == 0) return;
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     [ud removeObjectForKey:[@"orcraft_pc_name_" stringByAppendingString:uuid]];
     [ud removeObjectForKey:[@"orcraft_pc_specs_" stringByAppendingString:uuid]];
     [ud removeObjectForKey:[@"orcraft_pc_wp_" stringByAppendingString:uuid]];
-    [ud removeObjectForKey:[@"orcraft_pinned_apps_" stringByAppendingString:uuid]];
     NSString *path = [self customWallpaperFilePathForUuid:uuid];
     [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
 }

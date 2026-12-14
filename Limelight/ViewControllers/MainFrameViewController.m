@@ -56,10 +56,6 @@
     BOOL _largeAppTiles;
     NSString* _pendingWallpaperHostUuid;
     UIViewController* _wallpaperPickerVC;
-    NSString* _appSearchQuery;
-#if !TARGET_OS_TV
-    UISearchController* _appSearchController;
-#endif
 #if TARGET_OS_TV
     UITapGestureRecognizer* _menuRecognizer;
 #endif
@@ -178,74 +174,15 @@ static NSMutableSet* hostList;
 
 - (void)updateTitle {
     if (_selectedHost != nil) {
-        NSString *displayName = [UIComputerView displayNameForHost:_selectedHost];
-        NSString *specs = [UIComputerView specsForHost:_selectedHost];
-        self.title = displayName;
-
-#if !TARGET_OS_TV
-        UIStackView *titleStack = [[UIStackView alloc] init];
-        titleStack.axis = UILayoutConstraintAxisVertical;
-        titleStack.alignment = UIStackViewAlignmentCenter;
-        titleStack.spacing = 1;
-
-        UILabel *nameLbl = [[UILabel alloc] init];
-        nameLbl.text = displayName;
-        nameLbl.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-        nameLbl.textColor = [UIColor whiteColor];
-        [titleStack addArrangedSubview:nameLbl];
-
-        if (specs.length > 0) {
-            UILabel *specsLbl = [[UILabel alloc] init];
-            specsLbl.text = specs;
-            specsLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightRegular];
-            specsLbl.textColor = [UIColor colorWithWhite:1.0 alpha:0.7];
-            [titleStack addArrangedSubview:specsLbl];
-        }
-        self.navigationItem.titleView = titleStack;
-
-        if (_appSearchController == nil) {
-            _appSearchController = [[UISearchController alloc] initWithSearchResultsController:nil];
-            _appSearchController.searchResultsUpdater = self;
-            _appSearchController.obscuresBackgroundDuringPresentation = NO;
-            _appSearchController.searchBar.placeholder = @"Rechercher une application...";
-            _appSearchController.searchBar.barStyle = UIBarStyleBlack;
-            self.definesPresentationContext = YES;
-        }
-        self.navigationItem.searchController = _appSearchController;
-        self.navigationItem.hidesSearchBarWhenScrolling = NO;
-#endif
+        self.title = _selectedHost.name;
+    }
+    else if ([hostList count] == 0) {
+        self.title = @"Searching for PCs on your network...";
     }
     else {
-#if !TARGET_OS_TV
-        self.navigationItem.titleView = nil;
-        if (_appSearchController != nil) {
-            _appSearchController.active = NO;
-            _appSearchController.searchBar.text = @"";
-        }
-        self.navigationItem.searchController = nil;
-        _appSearchQuery = nil;
-#endif
-        if ([hostList count] == 0) {
-            self.title = @"Searching for PCs on your network...";
-        }
-        else {
-            self.title = @"Select Host";
-        }
+        self.title = @"Select Host";
     }
 }
-
-#if !TARGET_OS_TV
-- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
-    NSString *query = [searchController.searchBar.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ((_appSearchQuery == nil && query.length == 0) || [_appSearchQuery isEqualToString:query]) {
-        return;
-    }
-    _appSearchQuery = query;
-    if (_selectedHost != nil) {
-        [self updateAppsForHost:_selectedHost];
-    }
-}
-#endif
 
 - (void)alreadyPaired {
     BOOL usingCachedAppList = false;
@@ -1038,14 +975,6 @@ static NSMutableSet* hostList;
                                           message:message
                                           preferredStyle:UIAlertControllerStyleActionSheet];
     
-    BOOL isPinned = [UIComputerView isAppPinned:app.id forHostUuid:app.host.uuid];
-    [alertController addAction:[UIAlertAction actionWithTitle:isPinned ? @"Retirer des favoris" : @"Épingler en favoris"
-                                                        style:UIAlertActionStyleDefault
-                                                      handler:^(UIAlertAction *action) {
-        [UIComputerView setAppPinned:!isPinned appId:app.id forHostUuid:app.host.uuid];
-        [self updateAppsForHost:app.host];
-    }]];
-
     [alertController addAction:[UIAlertAction
                                 actionWithTitle:currentApp == nil ? @"Launch App" : ([app.id isEqualToString:currentApp.id] ? @"Resume App" : @"Resume Running App") style:UIAlertActionStyleDefault handler:^(UIAlertAction* action){
         if (currentApp != nil) {
@@ -1692,27 +1621,18 @@ static NSMutableSet* hostList;
         return;
     }
     
-    _sortedAppList = [[host.appList allObjects] sortedArrayUsingComparator:^NSComparisonResult(TemporaryApp *a, TemporaryApp *b) {
-        BOOL aPinned = [UIComputerView isAppPinned:a.id forHostUuid:host.uuid];
-        BOOL bPinned = [UIComputerView isAppPinned:b.id forHostUuid:host.uuid];
-        if (aPinned != bPinned) {
-            return aPinned ? NSOrderedAscending : NSOrderedDescending;
+    _sortedAppList = [host.appList allObjects];
+    _sortedAppList = [_sortedAppList sortedArrayUsingSelector:@selector(compareName:)];
+    
+    if (!_showHiddenApps) {
+        NSMutableArray* visibleAppList = [NSMutableArray array];
+        for (TemporaryApp* app in _sortedAppList) {
+            if (!app.hidden) {
+                [visibleAppList addObject:app];
+            }
         }
-        return [a compareName:b];
-    }];
-
-    NSMutableArray* visibleAppList = [NSMutableArray array];
-    for (TemporaryApp* app in _sortedAppList) {
-        if (!_showHiddenApps && app.hidden) {
-            continue;
-        }
-        if (_appSearchQuery.length > 0 &&
-            [app.name rangeOfString:_appSearchQuery options:NSCaseInsensitiveSearch].location == NSNotFound) {
-            continue;
-        }
-        [visibleAppList addObject:app];
+        _sortedAppList = visibleAppList;
     }
-    _sortedAppList = visibleAppList;
     
     [hostScrollView removeFromSuperview];
     [self.collectionView reloadData];

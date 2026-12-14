@@ -55,7 +55,6 @@ Disponibles dans les réglages (iPhone & iPad, persistés dans Core Data `Moonli
 - **Cartes PC 16:10 inspirées de Windows App** : fond d'écran arrondi, dégradé sombre, badge de statut en haut à gauche et **barre lumineuse verte** en dessous lorsque le PC est connecté.
 - **Fonds d'écran & nom personnalisables** : 6 fonds d'écran intégrés + **import depuis Photos** et **renommage du PC** via appui long sur une carte.
 - **Spécifications matérielles automatiques** (CPU / GPU dédié) reçues directement depuis **Orcraft Host** (`<OrcraftSpecs>`).
-- **Menu Applications modernisé** : cartes arrondies, en-tête de navigation avec nom/specs du PC et **barre de recherche native**, **carte « Desktop » avec le fond d'écran du PC** (*Bureau Windows*), badge vert **En cours**, et **épinglage en favoris (★)** par appui long.
 - **Logo anneau Orcraft** : appliqué sur toutes les tailles d'icône d'application iPhone/iPad (`AppIcon` conforme App Store Connect) et sur le bouton circulaire flottant du Menu Rapide.
 
 ---
