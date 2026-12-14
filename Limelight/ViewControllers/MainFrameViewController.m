@@ -1167,9 +1167,17 @@ static NSMutableSet* hostList;
     // Our view can change size (like when an iPhone Duo is folded or unfolded),
     // so keep the host list sized to it and lay the hosts out again if it changes.
     CGRect hostFrame = [self hostScrollViewFrame];
-    if (hostScrollView != nil && !CGRectEqualToRect(hostScrollView.frame, hostFrame)) {
-        hostScrollView.frame = hostFrame;
-        [self updateHosts];
+    if (hostScrollView != nil) {
+        if (hostScrollView.superview != nil && _selectedHost == nil) {
+            CGFloat topOffset = -self.collectionView.adjustedContentInset.top;
+            if (fabs(self.collectionView.contentOffset.y - topOffset) > 1.0) {
+                [self.collectionView setContentOffset:CGPointMake(0, topOffset) animated:NO];
+            }
+        }
+        if (!CGRectEqualToRect(hostScrollView.frame, hostFrame)) {
+            hostScrollView.frame = hostFrame;
+            [self updateHosts];
+        }
     }
 
 #if !TARGET_OS_TV

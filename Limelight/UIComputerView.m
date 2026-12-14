@@ -140,7 +140,7 @@ static const float REFRESH_CYCLE = 2.0f;
     if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         return isAdd ? CGSizeMake(220, 228) : CGSizeMake(368, 228);
     } else {
-        return isAdd ? CGSizeMake(176, 180) : CGSizeMake(290, 180);
+        return isAdd ? CGSizeMake(164, 172) : CGSizeMake(280, 172);
     }
 #endif
 }
